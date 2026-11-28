@@ -115,6 +115,8 @@ export interface WealthConfig extends BaseRecord {
   /** 3 for W-2, 6 otherwise. */
   emergency_fund_months: number;
   has_education_goal: boolean;
+  /** Set when the education goal is fully funded (moves the milestone past stage 5). */
+  education_goal_met?: boolean;
   stage_override?: WealthStage;
 }
 

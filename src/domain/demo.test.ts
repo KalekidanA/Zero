@@ -21,11 +21,11 @@ describe('demo data', () => {
 
   it('records are well formed', () => {
     const ids = new Set(d.accounts.map((a) => a.id));
-    for (const a of d.accounts) expect(isCents(a.balance_snapshot) && a.snapshot_date === today).toBe(true);
+    for (const a of d.accounts) expect(isCents(a.balance_snapshot) && a.snapshot_date === '2026-11-27').toBe(true);
     for (const t of d.transactions) {
       expect(isCents(t.amount)).toBe(true);
       expect(isISODate(t.date)).toBe(true);
-      expect(compareDates(t.date, today)).toBe(-1); // before the snapshot, so balances are already current
+      expect(compareDates(t.date, '2026-11-27')).toBeLessThan(1); // on/before the snapshot, so balances are already current
       expect(compareDates(t.date, '2026-08-01')).toBeGreaterThanOrEqual(0);
       expect(ids.has(t.account_id)).toBe(true);
       if (t.type === 'transfer') expect(ids.has(t.transfer_account_id!)).toBe(true);

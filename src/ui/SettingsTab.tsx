@@ -1,7 +1,11 @@
 // Tab 4 (Phase 2 part): profile, storage status, lock / switch, delete profile.
 import { useState } from 'react';
 import { actions, useApp } from '../app';
-import type { Profile } from '../domain/types';
+import type { Profile, WealthConfig, WealthStage } from '../domain/types';
+import { STAGE_NAMES, wealthOrDefault } from '../domain/wealthEngine';
+import { isISODate } from '../lib/date';
+import { parseDollars } from '../lib/money';
+import { centsToInput } from './format';
 import { btn, btn2, btnDanger, Card, Field, inputCls, Select } from './kit';
 import { FILING_STATUSES, INCOME_TYPES, STATEMENT_PERIODS } from './options';
 
@@ -25,9 +29,16 @@ export function SettingsTab() {
             <Field label="Filing status"><Select value={profile.filing_status} onChange={(v) => setP({ filing_status: v })} options={FILING_STATUSES} /></Field>
             <Field label="State"><input className={inputCls} maxLength={2} defaultValue={profile.state_code} onBlur={(e) => e.target.value.trim() && setP({ state_code: e.target.value.trim().toUpperCase() })} /></Field>
             <Field label="Statement period"><Select value={profile.statement_period} onChange={(v) => setP({ statement_period: v })} options={STATEMENT_PERIODS} /></Field>
+            <Field label="Bi-weekly start date" hint="Any payday; bi-weekly statements run in 14-day windows from it.">
+              <input className={inputCls} type="date" defaultValue={profile.biweekly_anchor_date ?? ''} onBlur={(e) => setP({ biweekly_anchor_date: isISODate(e.target.value) ? e.target.value : undefined })} />
+            </Field>
+            <Field label="Essential spending per month ($)" hint="Used for the safety-net goal until 3 months of transactions exist.">
+              <input className={inputCls} inputMode="decimal" defaultValue={centsToInput(profile.essential_monthly_estimate)} onBlur={(e) => { const c = parseDollars(e.target.value); setP({ essential_monthly_estimate: c !== null && c >= 0 ? c : undefined }); }} />
+            </Field>
           </div>
         </Card>
       )}
+      {profile && <WealthSettings income={profile.income_type} />}
       <Card>
         <h2 className="mb-1 font-medium">Storage</h2>
         <p className="text-sm">
@@ -56,6 +67,33 @@ function DeleteProfile({ id, name }: { id: string; name: string }) {
       <p className="text-sm">This permanently erases all of “{name}”’s data on this device. Type the profile name to confirm.</p>
       <input className={`${inputCls} mt-2`} value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Type profile name to confirm" />
       <button className={`${btnDanger} mt-2`} disabled={typed !== name} onClick={() => void actions.deleteProfile(id)}>Delete “{name}” forever</button>
+    </Card>
+  );
+}
+
+const STAGE_OPTIONS = [['auto', 'Automatic'], ...([1, 2, 3, 4, 5, 6, 7] as const).map((n) => [String(n), `${n}. ${STAGE_NAMES[n]}`] as const)] as const;
+
+function WealthSettings({ income }: { income: Profile['income_type'] }) {
+  const saved = useApp((s) => s.data?.wealth ?? null);
+  const w = wealthOrDefault(saved, income);
+  const setW = (patch: Partial<WealthConfig>) =>
+    actions.update((d) => ({ ...d, wealth: { ...wealthOrDefault(d.wealth, income), ...patch, id: d.wealth?.id ?? globalThis.crypto.randomUUID(), updated_at: new Date().toISOString() } }));
+  return (
+    <Card>
+      <h2 className="mb-2 font-medium">Milestones</h2>
+      <div className="space-y-3">
+        <Field label="Starter safety buffer ($)">
+          <input className={inputCls} inputMode="decimal" defaultValue={centsToInput(w.starter_buffer_target)} onBlur={(e) => { const c = parseDollars(e.target.value); if (c !== null && c >= 0) setW({ starter_buffer_target: c }); }} />
+        </Field>
+        <Field label="Emergency fund (months of essentials)">
+          <input className={inputCls} inputMode="numeric" defaultValue={w.emergency_fund_months} onBlur={(e) => { const n = Number(e.target.value); if (Number.isInteger(n) && n > 0 && n <= 24) setW({ emergency_fund_months: n }); }} />
+        </Field>
+        <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={w.has_education_goal} onChange={(e) => setW({ has_education_goal: e.target.checked })} /> I have an education savings goal</label>
+        {w.has_education_goal && <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={!!w.education_goal_met} onChange={(e) => setW({ education_goal_met: e.target.checked })} /> Education goal is fully funded</label>}
+        <Field label="Current milestone">
+          <Select value={w.stage_override ? String(w.stage_override) : 'auto'} onChange={(v) => setW({ stage_override: v === 'auto' ? undefined : (Number(v) as WealthStage) })} options={STAGE_OPTIONS} />
+        </Field>
+      </div>
     </Card>
   );
 }

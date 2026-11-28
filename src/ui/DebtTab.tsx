@@ -1,7 +1,7 @@
 // Tab 2 — PLAN.md 3.4. All numbers come from src/domain/debt; this file only formats them.
 import { useMemo, useState } from 'react';
 import { actions, useApp } from '../app';
-import { live, upsertRecord } from '../domain/accounts';
+import { patchRecord } from '../domain/accounts';
 import {
   compareStrategies, currentTarget, debtSummary, firstClearedName, payoffPlan, planDebts, strategyTakeaway, whatIfProjection,
   type PerDebt, type PlanResult,
@@ -12,14 +12,13 @@ import { parseDollars } from '../lib/money';
 import { formatRate } from '../lib/rate';
 import { centsToInput, money, monthLabel, moneyOrDash, pct } from './format';
 import { btn2, Card, inputCls } from './kit';
+import { useLedger } from './derived';
 import { STRATEGIES } from './options';
 
-const NONE: Account[] = [];
 
 export function DebtTab() {
-  const all = useApp((s) => s.data?.accounts ?? NONE);
-  const accounts = useMemo(() => live(all), [all]);
-  const asOf = today();
+  // Balances re-based to today (snapshot + transactions). Saves patch the stored record by id.
+  const { current: accounts, asOf } = useLedger();
   const summary = useMemo(() => debtSummary(accounts, asOf), [accounts, asOf]);
   const [openId, setOpenId] = useState<string | null>(null);
   const open = accounts.find((a) => a.id === openId);
@@ -118,7 +117,7 @@ function DebtDetail({ account, onBack }: { account: Account; onBack: () => void 
           )}
         </div>
         {isCard && m !== undefined && m !== null && !bad && m !== account.planned_payment && (
-          <button className={`${btn2} mt-2`} onClick={() => actions.update((d) => ({ ...d, accounts: upsertRecord(d.accounts, { ...account, planned_payment: m }) }))}>
+          <button className={`${btn2} mt-2`} onClick={() => actions.update((d) => ({ ...d, accounts: patchRecord(d.accounts, account.id, { planned_payment: m }) }))}>
             Make {money(m)} my planned payment
           </button>
         )}
@@ -163,7 +162,7 @@ function StrategyPanel({ accounts }: { accounts: Account[] }) {
     const j = i + dir;
     if (j < 0 || j >= order.length) return;
     [order[i], order[j]] = [order[j]!, order[i]!];
-    actions.update((d) => ({ ...d, accounts: order.reduce((acc, a, k) => upsertRecord(acc, { ...a, custom_priority: k + 1 }), d.accounts) }));
+    actions.update((d) => ({ ...d, accounts: order.reduce((acc, a, k) => patchRecord(acc, a.id, { custom_priority: k + 1 }), d.accounts) }));
   };
 
   return (

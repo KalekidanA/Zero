@@ -40,6 +40,11 @@ export function upsertRecord<T extends BaseRecord>(list: T[], rec: T, now: Date 
   return out;
 }
 
+/** Merge `patch` into the stored record with this id (no-op if missing), stamping updated_at. */
+export function patchRecord<T extends BaseRecord>(list: T[], id: string, patch: Partial<T>, now: Date = new Date()): T[] {
+  return list.map((r) => (r.id === id ? { ...r, ...patch, id, updated_at: now.toISOString() } : r));
+}
+
 /** Soft delete (tombstone) so Smart Merge won't bring it back. */
 export function softDelete<T extends BaseRecord>(list: T[], id: string, now: Date = new Date()): T[] {
   const ts = now.toISOString();

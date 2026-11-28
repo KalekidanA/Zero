@@ -1,5 +1,6 @@
 // Demo data — PLAN.md 8: a 1099 rideshare driver + personal: checking, savings, 3 cards (one promo),
-// auto loan, mortgage with escrow, Roth IRA, and ~3 months of transactions. All balances are as of `today`.
+// auto loan, mortgage with escrow, Roth IRA, and ~3 months of transactions. Balances are as of the end of yesterday
+// (every demo transaction is on or before then), so anything logged today moves them.
 import { addDays, addMonths, makeISODate, parseISODate } from '../lib/date';
 import { roundHalfEven } from '../lib/money';
 import { amortizationSchedule, amortizedPayment } from './debt/amortization';
@@ -44,7 +45,7 @@ export function buildDemoData(
   const ts = now.toISOString();
   const rec = { updated_at: ts };
   const acct = (p: Omit<Account, 'id' | 'updated_at' | 'snapshot_date' | 'is_business' | 'institution'> & Partial<Account>): Account =>
-    ({ id: newId(), ...rec, snapshot_date: today, is_business: false, institution: 'Demo Bank', ...p });
+    ({ id: newId(), ...rec, snapshot_date: addDays(today, -1), is_business: false, institution: 'Demo Bank', ...p });
 
   const autoFirst = monthDay(today, 20, 10);
   const autoPrincipal = 2_800_000;

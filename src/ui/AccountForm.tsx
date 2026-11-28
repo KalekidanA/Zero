@@ -108,7 +108,7 @@ export function AccountForm({ initial, onSave, onCancel }: { initial: Account; o
         <Field label="Type"><Select value={f.kind} onChange={set('kind')} options={KINDS} /></Field>
         <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" checked={f.is_business} onChange={(e) => set('is_business')(e.target.checked)} /> Business account</label>
         <Field label={debt ? 'Amount owed ($)' : 'Balance ($)'}>{txt('balance', { inputMode: 'decimal' })}</Field>
-        <Field label="Balance as of">{txt('snapshot_date', { type: 'date' })}</Field>
+        <Field label="Balance as of" hint="End of this day. Only transactions dated after it change the balance.">{txt('snapshot_date', { type: 'date' })}</Field>
         {debt && <Field label="APR (%)">{txt('apr', { inputMode: 'decimal', placeholder: '24.99' })}</Field>}
         {debt && <Field label="Custom priority" hint="1 = pay first (Custom strategy)">{txt('priority', { inputMode: 'numeric' })}</Field>}
       </div>

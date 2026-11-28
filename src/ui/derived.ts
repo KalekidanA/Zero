@@ -5,6 +5,7 @@ import { live } from '../domain/accounts';
 import { withCurrentBalances } from '../domain/ledger';
 import type { Account, Transaction } from '../domain/types';
 import { today } from '../lib/date';
+import { taxVault } from '../domain/tax';
 
 const NO_ACCOUNTS: Account[] = [];
 const NO_TXNS: Transaction[] = [];
@@ -20,4 +21,11 @@ export function useLedger() {
     const current = withCurrentBalances(raw, txns, asOf);
     return { raw, current, txns, asOf, byId: new Map(current.map((a) => [a.id, a])) };
   }, [allAccounts, allTxns, asOf]);
+}
+
+/** Tax vault for the profile's tax year (PLAN.md 5). */
+export function useTaxVault() {
+  const profile = useApp((s) => s.data?.profile ?? null);
+  const { raw, txns, asOf } = useLedger();
+  return useMemo(() => (profile ? taxVault({ txns, accounts: raw, profile, asOf }) : null), [profile, raw, txns, asOf]);
 }

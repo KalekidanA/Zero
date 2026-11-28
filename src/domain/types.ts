@@ -105,6 +105,10 @@ export interface Transaction extends BaseRecord {
   source: TransactionSource;
   import_hash?: string;
   notes?: string;
+  /** For 'tax_payment': the tax year the payment counts toward (a Jan 15 payment is usually for last year). */
+  tax_year?: number;
+  /** For 'tax_payment': who it was paid to. */
+  tax_jurisdiction?: 'federal' | 'state';
 }
 
 export type WealthStage = 1 | 2 | 3 | 4 | 5 | 6 | 7;

@@ -5,14 +5,15 @@ import { isDebtKind } from '../domain/accounts';
 import { newTransaction } from '../domain/ledger';
 import { spendableCash } from '../domain/spendable';
 import { evaluateMilestone, wealthOrDefault } from '../domain/wealthEngine';
-import { useLedger } from './derived';
+import { useLedger, useTaxVault } from './derived';
 import { dayLabel, money, pct } from './format';
 import { btn, btn2, Card } from './kit';
 import { PayDebtForm } from './PayDebtForm';
+import { taxPillText, TaxVaultModal } from './TaxVault';
 import { TransactionForm } from './TransactionForm';
 import { categoriesOf, defaultTxnAccount, saveTransactions } from './txnActions';
 
-type Panel = null | 'txn' | 'pay';
+type Panel = null | 'txn' | 'pay' | 'tax';
 
 export function TodayTab() {
   const profile = useApp((s) => s.data?.profile ?? null);
@@ -20,14 +21,16 @@ export function TodayTab() {
   const { raw, current, txns, asOf } = useLedger();
   const [panel, setPanel] = useState<Panel>(null);
   const [showBreakdown, setShowBreakdown] = useState(false);
+  const vault = useTaxVault();
+  const unpaidTaxReserve = vault?.status === 'ok' ? vault.unpaid : 0;
 
   const result = useMemo(() => {
     if (!profile) return null;
     const wealth = wealthOrDefault(savedWealth, profile.income_type);
     const milestone = evaluateMilestone({ accounts: current, txns, profile, wealth, asOf });
-    const spend = spendableCash({ accounts: current, txns, asOf, wealth, stage: milestone.stage, essentialMonthly: milestone.essential.amount });
+    const spend = spendableCash({ accounts: current, txns, asOf, wealth, stage: milestone.stage, essentialMonthly: milestone.essential.amount, unpaidTaxReserve });
     return { milestone, spend, wealth };
-  }, [profile, savedWealth, current, txns, asOf]);
+  }, [profile, savedWealth, current, txns, asOf, unpaidTaxReserve]);
   const categories = useMemo(() => categoriesOf(txns), [txns]);
 
   if (panel === 'txn' && raw.length > 0) {
@@ -71,7 +74,8 @@ export function TodayTab() {
           </div>
         )}
       </Card>
-      <div className="rounded-full border border-gray-300 px-3 py-1.5 text-xs text-gray-600">Tax vault: coming in the next update</div>
+      <button className={`w-full rounded-full border px-3 py-1.5 text-left text-xs ${vault?.status === 'missing' ? 'border-red-300 text-red-700' : 'border-gray-300 text-gray-700'}`} onClick={() => setPanel('tax')}>{taxPillText(vault)}</button>
+      {panel === 'tax' && vault && <TaxVaultModal vault={vault} accounts={raw} asOf={asOf} onClose={() => setPanel(null)} />}
       <Card>
         <div className="text-sm text-gray-600">Milestone {m.stage} of 7{m.overridden ? ' (set manually)' : ''}</div>
         <p className="font-medium">{m.name}</p>

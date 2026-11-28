@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { actions, useApp } from '../app';
 import { ACCOUNT_GROUPS, accountGroup, isDebtKind, KIND_LABELS, newAccount, reconcileAccount, softDelete, upsertRecord } from '../domain/accounts';
 import { cashFlowStatement } from '../domain/cashflow';
+import { taxSetAsideFor } from '../domain/tax';
 import { filterTransactions, newTransaction, TYPE_LABELS, valueSign } from '../domain/ledger';
 import { netWorth } from '../domain/networth';
 import { periodContaining, shiftPeriod, type DateRange } from '../domain/periods';
@@ -145,7 +146,8 @@ function CashFlow() {
   const anchor = profile?.biweekly_anchor_date;
   const [offset, setOffset] = useState(0);
   const range = useMemo(() => shiftPeriod(kind, periodContaining(kind, asOf, anchor), offset, anchor), [kind, asOf, anchor, offset]);
-  const cf = useMemo(() => cashFlowStatement(txns, raw, range), [txns, raw, range]);
+  const setAside = useMemo(() => (profile ? taxSetAsideFor(txns, raw, profile, range, asOf) : { amount: 0 }), [profile, txns, raw, range, asOf]);
+  const cf = useMemo(() => cashFlowStatement(txns, raw, range, { taxSetAside: setAside.amount }), [txns, raw, range, setAside.amount]);
   const Row = ({ label, value, sign = '−', strong = false }: { label: string; value: number; sign?: string; strong?: boolean }) => (
     <div className={`flex justify-between py-1 text-sm ${strong ? 'border-t font-semibold' : ''}`}>
       <span>{label}</span><span className="tabular-nums">{sign} {money(value)}</span>
@@ -175,7 +177,9 @@ function CashFlow() {
         <span>Net cash flow ({cf.netCashFlow < 0 ? 'deficit' : 'surplus'})</span><span className="tabular-nums">{money(cf.netCashFlow)}</span>
       </div>
       <p className="mt-2 text-xs text-gray-600">Info: debt principal paid {money(cf.debtPrincipalPaid)} · estimated tax paid {money(cf.taxPaid)}. Transfers between your accounts aren’t counted.</p>
-      <p className="text-xs text-gray-500">The tax set-aside is filled in by the tax vault (coming next).</p>
+      {setAside.missing
+        ? <p className="text-xs text-red-700">Tax set-aside not calculated: {setAside.missing}.</p>
+        : <p className="text-xs text-gray-500">Tax set-aside = this period’s 1099/business income × the tax vault’s reserve rate.</p>}
     </Card>
   );
 }

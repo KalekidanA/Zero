@@ -3,7 +3,9 @@ import { useState } from 'react';
 import { actions, useApp } from '../app';
 import type { Profile, WealthConfig, WealthStage } from '../domain/types';
 import { STAGE_NAMES, wealthOrDefault } from '../domain/wealthEngine';
-import { isISODate } from '../lib/date';
+import { TAX_CONSTANTS } from '../domain/tax';
+import { isISODate, today } from '../lib/date';
+import { parsePercent, rateToInput } from '../lib/rate';
 import { parseDollars } from '../lib/money';
 import { centsToInput } from './format';
 import { btn, btn2, btnDanger, Card, Field, inputCls, Select } from './kit';
@@ -28,6 +30,13 @@ export function SettingsTab() {
             <Field label="Income type"><Select value={profile.income_type} onChange={(v) => setP({ income_type: v })} options={INCOME_TYPES} /></Field>
             <Field label="Filing status"><Select value={profile.filing_status} onChange={(v) => setP({ filing_status: v })} options={FILING_STATUSES} /></Field>
             <Field label="State"><input className={inputCls} maxLength={2} defaultValue={profile.state_code} onBlur={(e) => e.target.value.trim() && setP({ state_code: e.target.value.trim().toUpperCase() })} /></Field>
+            <Field label="Tax year" hint="The year the tax vault reserves for.">
+              <Select value={String(profile.tax_year)} onChange={(v) => setP({ tax_year: Number(v) })} options={taxYearOptions(profile.tax_year)} />
+            </Field>
+            <Field label="Flat state tax rate (%)" hint={profile.state_code === 'VA' ? 'Leave blank to use Virginia brackets.' : 'Only Virginia brackets are built in; enter your state’s rate to include state tax.'}>
+              <input className={inputCls} inputMode="decimal" defaultValue={rateToInput(profile.state_flat_rate_override)}
+                onBlur={(e) => { const r = parsePercent(e.target.value); setP({ state_flat_rate_override: r ?? undefined }); }} />
+            </Field>
             <Field label="Statement period"><Select value={profile.statement_period} onChange={(v) => setP({ statement_period: v })} options={STATEMENT_PERIODS} /></Field>
             <Field label="Bi-weekly start date" hint="Any payday; bi-weekly statements run in 14-day windows from it.">
               <input className={inputCls} type="date" defaultValue={profile.biweekly_anchor_date ?? ''} onBlur={(e) => setP({ biweekly_anchor_date: isISODate(e.target.value) ? e.target.value : undefined })} />
@@ -69,6 +78,12 @@ function DeleteProfile({ id, name }: { id: string; name: string }) {
       <button className={`${btnDanger} mt-2`} disabled={typed !== name} onClick={() => void actions.deleteProfile(id)}>Delete “{name}” forever</button>
     </Card>
   );
+}
+
+/** Years with constants, plus the current and selected year (shown as missing rather than hidden). */
+function taxYearOptions(selected: number) {
+  const years = new Set([...Object.keys(TAX_CONSTANTS).map(Number), Number(today().slice(0, 4)), selected]);
+  return [...years].sort((a, b) => a - b).map((y) => [String(y), TAX_CONSTANTS[y] ? String(y) : `${y} (constants missing)`] as const);
 }
 
 const STAGE_OPTIONS = [['auto', 'Automatic'], ...([1, 2, 3, 4, 5, 6, 7] as const).map((n) => [String(n), `${n}. ${STAGE_NAMES[n]}`] as const)] as const;

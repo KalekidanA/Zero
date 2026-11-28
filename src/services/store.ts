@@ -1,8 +1,11 @@
 // App state (Zustand) + autosave. PLAN.md 6.1: every change hits IndexedDB within ≤300 ms,
 // the store is only ever hydrated from a successful decrypt, and failures never overwrite saved data.
 import { createStore, type StoreApi } from 'zustand/vanilla';
+import { newKeyMaterial } from './crypto';
+import { exportEnvelopeText, exportFilename } from './profileTransfer';
 import { requestPersistentStorage, Vault, type ProfileIndexEntry, type Session } from './vault';
 import { emptyVaultData, type VaultData } from './vaultData';
+import { today } from '../lib/date';
 
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 export type StoragePersistence = 'persistent' | 'not_persistent' | 'unsupported';
@@ -34,6 +37,11 @@ export interface AppActions {
   deleteProfile(profileId: string): Promise<void>;
   renameProfile(profileId: string, name: string): Promise<void>;
   rollback(profileId: string): Promise<void>;
+  /**
+   * Encrypt the open profile as a .zero file (PLAN 6). Without a transfer password it opens with the profile
+   * passphrase. Records meta.last_export_at.
+   */
+  exportBackup(transferPassword?: string, now?: Date): Promise<{ filename: string; text: string }>;
   /** Choose a profile on the picker (null = back to the list). Locks the open one first. */
   selectProfile(profileId: string | null): Promise<void>;
 }
@@ -133,6 +141,14 @@ export function createAppStore(vault: Vault = new Vault(), opts: { debounceMs?: 
       timer = setTimeout(() => void writeNow(), debounceMs);
     },
     flush: () => writeNow(),
+    async exportBackup(transferPassword, now = new Date()) {
+      const { data } = store.getState();
+      if (!session || !data) throw new Error('Locked');
+      const km = transferPassword ? await newKeyMaterial(transferPassword, session.iterations) : session;
+      const text = await exportEnvelopeText(km, data);
+      actions.update((d) => ({ ...d, meta: { ...d.meta, last_export_at: now.toISOString() } }));
+      return { filename: exportFilename(today(now)), text };
+    },
     async deleteProfile(profileId) {
       if (session?.profileId === profileId) clearSession();
       await chain;

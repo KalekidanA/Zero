@@ -1,6 +1,7 @@
 // PLAN.md 6: PBKDF2-SHA256 (600k) → AES-256-GCM. GCM's auth tag gives integrity.
 export const PBKDF2_ITERATIONS = 600_000;
-export const SCHEMA_VERSION = 1;
+/** Data schema version (also written to the envelope). v2 (Phase 5): category rules + CSV mappings. */
+export const SCHEMA_VERSION = 2;
 
 export interface Envelope {
   app: 'zero';

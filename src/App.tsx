@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { actions, useApp } from './app';
 import { TERMS_VERSION } from './domain/legal';
 import UpdateToast from './UpdateToast';
+import { BackupBanner } from './ui/Backup';
 import { DebtTab } from './ui/DebtTab';
 import { Legal, ProfilePicker, Setup, Unlock } from './ui/Gate';
 import { MoneyTab } from './ui/MoneyTab';
@@ -66,6 +67,7 @@ function Tabs() {
   const [tab, setTab] = useState<Tab>('Today');
   return (
     <>
+      <BackupBanner />
       <main className="mx-auto w-full max-w-2xl flex-1 p-4">
         {tab === 'Today' && <TodayTab />}
         {tab === 'Debt' && <DebtTab />}

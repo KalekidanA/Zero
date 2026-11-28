@@ -1,4 +1,4 @@
-// Tab 4 (Phase 2 part): profile, storage status, lock / switch, delete profile.
+// Tab 4: profile, milestones, backup (.zero export/import), category rules, storage status, lock / switch, delete profile.
 import { useState } from 'react';
 import { actions, useApp } from '../app';
 import type { Profile, WealthConfig, WealthStage } from '../domain/types';
@@ -8,6 +8,8 @@ import { isISODate, today } from '../lib/date';
 import { parsePercent, rateToInput } from '../lib/rate';
 import { parseDollars } from '../lib/money';
 import { centsToInput } from './format';
+import { BackupCard } from './Backup';
+import { CategoryRules } from './CategoryRules';
 import { btn, btn2, btnDanger, Card, Field, inputCls, Select } from './kit';
 import { FILING_STATUSES, INCOME_TYPES, STATEMENT_PERIODS } from './options';
 
@@ -48,13 +50,15 @@ export function SettingsTab() {
         </Card>
       )}
       {profile && <WealthSettings income={profile.income_type} />}
+      <BackupCard />
+      <CategoryRules />
       <Card>
         <h2 className="mb-1 font-medium">Storage</h2>
         <p className="text-sm">
           {persistence === 'persistent' ? 'Storage: persistent ✓'
             : 'Storage may be cleared by the browser — install Zero to your Home Screen and export backups.'}
         </p>
-        <p className="mt-1 text-xs text-gray-500">Data is encrypted on this device only. Export / import arrives in a later update.</p>
+        <p className="mt-1 text-xs text-gray-500">Data is encrypted on this device only. Export a .zero backup to keep a copy or move to another device.</p>
         {consent && <p className="mt-1 text-xs text-gray-500">Terms {consent.terms_version} accepted {consent.accepted_at.slice(0, 10)}.</p>}
       </Card>
       <Card>

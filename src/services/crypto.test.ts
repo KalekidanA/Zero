@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DecryptError, PBKDF2_ITERATIONS, decryptJSON, encryptJSON, fromBase64, keyForEnvelope, newKeyMaterial, toBase64 } from './crypto';
+import { DecryptError, PBKDF2_ITERATIONS, SCHEMA_VERSION, decryptJSON, encryptJSON, fromBase64, keyForEnvelope, newKeyMaterial, toBase64 } from './crypto';
 
 describe('crypto', () => {
   it('base64 round trip', () => {
@@ -10,7 +10,7 @@ describe('crypto', () => {
   it('round trip at the real 600k iterations; envelope shape matches PLAN 6', async () => {
     const km = await newKeyMaterial('correct horse');
     const env = await encryptJSON(km, { a: 1, s: 'héllo' });
-    expect(env).toMatchObject({ app: 'zero', schema_version: 1, kdf: 'pbkdf2-sha256', iterations: PBKDF2_ITERATIONS });
+    expect(env).toMatchObject({ app: 'zero', schema_version: SCHEMA_VERSION, kdf: 'pbkdf2-sha256', iterations: PBKDF2_ITERATIONS });
     expect(fromBase64(env.salt).length).toBe(16);
     expect(fromBase64(env.iv).length).toBe(12);
     const again = await keyForEnvelope('correct horse', env);

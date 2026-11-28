@@ -1,4 +1,4 @@
-// Gate 0 — PLAN.md 8: profile picker / create → unlock → legal disclaimer → quick setup → demo / empty / import.
+// Gate 0 — PLAN.md 8: profile picker / create → unlock → legal disclaimer → quick setup → demo / empty / import .zero.
 import { useState, type FormEvent } from 'react';
 import { actions, useApp } from '../app';
 import { buildDemoData } from '../domain/demo';
@@ -7,6 +7,7 @@ import type { FilingStatus, IncomeType, Profile, StatementPeriod } from '../doma
 import { defaultEmergencyFundMonths, DEFAULT_STARTER_BUFFER_TARGET } from '../domain/types';
 import { parseISODate, today } from '../lib/date';
 import { DecryptError } from '../services/crypto';
+import { ImportBackup } from './Backup';
 import { btn, btn2, Field, inputCls, Select } from './kit';
 import { FILING_STATUSES, INCOME_TYPES, STATEMENT_PERIODS } from './options';
 
@@ -131,6 +132,7 @@ export function Setup() {
   const [filing, setFiling] = useState<FilingStatus>('single');
   const [state, setState] = useState('VA');
   const [period, setPeriod] = useState<StatementPeriod>('monthly');
+  const [importing, setImporting] = useState(false);
 
   const finish = (demo: boolean) => {
     const t = today();
@@ -165,7 +167,13 @@ export function Setup() {
         <button className={btn} onClick={() => finish(false)}>Start empty</button>
         <button className={btn2} onClick={() => finish(true)}>Load demo data</button>
         <p className="text-xs text-gray-500">Demo: a 1099 rideshare driver with checking, savings, 3 cards, an auto loan, a mortgage and a Roth IRA. It sets income type to 1099.</p>
-        <button className={btn2} disabled title="Coming in a later update">Import .zero (coming soon)</button>
+        <button className={btn2} onClick={() => setImporting(!importing)}>Import .zero</button>
+        {importing && (
+          <div className="rounded border border-gray-200 p-2">
+            <p className="mb-2 text-xs text-gray-500">Load a backup exported from Zero (e.g. from your other device). It fills this new profile.</p>
+            <ImportBackup replaceOnly />
+          </div>
+        )}
       </div>
     </Shell>
   );

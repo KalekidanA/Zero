@@ -8,12 +8,13 @@ import { evaluateMilestone, wealthOrDefault } from '../domain/wealthEngine';
 import { useLedger, useTaxVault } from './derived';
 import { dayLabel, money, pct } from './format';
 import { btn, btn2, Card } from './kit';
+import { CsvImport } from './CsvImport';
 import { PayDebtForm } from './PayDebtForm';
 import { taxPillText, TaxVaultModal } from './TaxVault';
 import { TransactionForm } from './TransactionForm';
 import { categoriesOf, defaultTxnAccount, saveTransactions } from './txnActions';
 
-type Panel = null | 'txn' | 'pay' | 'tax';
+type Panel = null | 'txn' | 'pay' | 'tax' | 'csv';
 
 export function TodayTab() {
   const profile = useApp((s) => s.data?.profile ?? null);
@@ -51,6 +52,7 @@ export function TodayTab() {
       </Card>
     );
   }
+  if (panel === 'csv' && raw.length > 0) return <CsvImport accounts={raw} onClose={() => setPanel(null)} />;
   if (!profile || !result) return null;
   const { milestone: m, spend: s } = result;
 
@@ -99,7 +101,7 @@ export function TodayTab() {
       <div className="grid grid-cols-3 gap-2">
         <button className={btn} disabled={raw.length === 0} onClick={() => setPanel('txn')}>+ Transaction</button>
         <button className={btn2} disabled={!current.some((a) => a.balance_snapshot > 0 && isDebtKind(a.kind))} onClick={() => setPanel('pay')}>Pay a debt</button>
-        <button className={btn2} disabled title="CSV import arrives in a later update">Import CSV</button>
+        <button className={btn2} disabled={raw.length === 0} onClick={() => setPanel('csv')}>Import CSV</button>
       </div>
       {raw.length === 0 && <p className="text-xs text-gray-500">Add an account in the Money tab to start logging transactions.</p>}
     </div>

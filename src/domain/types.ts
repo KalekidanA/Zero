@@ -133,3 +133,25 @@ export const DEFAULT_STARTER_BUFFER_TARGET: Cents = 150_000;
 export function defaultEmergencyFundMonths(income: IncomeType): number {
   return income === 'w2' ? 3 : 6;
 }
+
+/** CSV auto-categorize rule (PLAN.md 7): merchant contains `contains` → `category`. */
+export interface CategoryRule extends BaseRecord {
+  /** Matched case-insensitively against the normalized merchant. */
+  contains: string;
+  category: string;
+  is_essential?: boolean;
+}
+
+/** Saved CSV column mapping per institution (PLAN.md 7). Column values are header names. */
+export interface CsvMapping extends BaseRecord {
+  institution: string;
+  /** Normalized header row this mapping was made for. */
+  header_signature: string;
+  date_col: string;
+  description_col: string;
+  amount_col?: string;
+  debit_col?: string;
+  credit_col?: string;
+  /** Single amount column only: true when purchases/withdrawals are positive in the file. */
+  charges_positive: boolean;
+}

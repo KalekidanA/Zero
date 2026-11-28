@@ -1,5 +1,6 @@
 // The decrypted contents of one profile's blob.
-import type { Account, LegalConsent, Profile, Transaction, WealthConfig } from '../domain/types';
+import type { Account, CategoryRule, CsvMapping, LegalConsent, Profile, Transaction, WealthConfig } from '../domain/types';
+import { defaultCategoryRules } from '../domain/categorize';
 import { SCHEMA_VERSION } from './crypto';
 
 export interface VaultData {
@@ -11,6 +12,10 @@ export interface VaultData {
   accounts: Account[];
   transactions: Transaction[];
   wealth: WealthConfig | null;
+  /** CSV auto-categorize rules (v2). */
+  rules: CategoryRule[];
+  /** Saved CSV column mappings (v2). */
+  csv_mappings: CsvMapping[];
   meta: { created_at: string; last_export_at?: string };
 }
 
@@ -22,11 +27,13 @@ export function emptyVaultData(now = new Date()): VaultData {
     accounts: [],
     transactions: [],
     wealth: null,
+    rules: defaultCategoryRules(now),
+    csv_mappings: [],
     meta: { created_at: now.toISOString() },
   };
 }
 
-/** Upgrade older data to SCHEMA_VERSION. Runs on load (and on import in Phase 5). */
+/** Upgrade older data to SCHEMA_VERSION. Runs on load and on .zero import. */
 export function migrate(data: unknown, fromVersion: number): VaultData {
   if (fromVersion > SCHEMA_VERSION) throw new Error(`Data is from a newer version of Zero (schema ${fromVersion}). Update the app.`);
   const d = { ...(data as Partial<VaultData>) };
@@ -38,6 +45,11 @@ export function migrate(data: unknown, fromVersion: number): VaultData {
     d.consent ??= null;
     d.wealth ??= null;
     d.meta ??= { created_at: new Date().toISOString() };
+  }
+  // v1 → v2: category rules (seeded with the defaults) and saved CSV mappings.
+  if (fromVersion < 2) {
+    d.rules ??= defaultCategoryRules();
+    d.csv_mappings ??= [];
   }
   d.schema_version = SCHEMA_VERSION;
   return d as VaultData;

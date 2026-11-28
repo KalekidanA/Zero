@@ -168,7 +168,8 @@ describe('persistence (6.1)', () => {
 
   it('migrate: v0 data gets empty collections; newer schema is refused', () => {
     const m = migrate({ meta: { created_at: 'x' } }, 0);
-    expect(m).toMatchObject({ schema_version: 1, accounts: [], transactions: [], profile: null, consent: null, wealth: null });
+    expect(m).toMatchObject({ schema_version: 2, accounts: [], transactions: [], profile: null, consent: null, wealth: null, csv_mappings: [] });
+    expect(m.rules.length).toBeGreaterThan(0);
     expect(() => migrate({}, 99)).toThrow(/newer version/);
   });
 });

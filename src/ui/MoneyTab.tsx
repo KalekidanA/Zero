@@ -38,7 +38,7 @@ export function MoneyTab() {
   }
   return (
     <div className="space-y-4">
-      <Card className="bg-gray-50">
+      <Card className="bg-slate-100">
         <div className="text-sm text-gray-600">Net worth</div>
         <div className={`text-2xl font-semibold tabular-nums ${nw.netWorth < 0 ? 'text-red-700' : ''}`}>{money(nw.netWorth)}</div>
         <p className="mt-1 text-xs text-gray-600">

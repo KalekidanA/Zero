@@ -27,7 +27,7 @@ export function DebtTab() {
   const t = summary.totals;
   return (
     <div className="space-y-4">
-      <Card className="bg-gray-50">
+      <Card className="bg-slate-100">
         {summary.debts.length === 0
           ? <p className="text-sm">No debts with a balance. Add cards and loans in the Money tab.</p>
           : <>
@@ -177,7 +177,7 @@ function StrategyPanel({ accounts }: { accounts: Account[] }) {
       {budget === null && budgetText.trim() !== '' && <p className="text-xs text-red-700">Enter a dollar amount.</p>}
       {cmp && (
         <>
-          <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
+          <div className="mt-3 grid grid-cols-1 gap-2 text-xs min-[420px]:grid-cols-3">
             <PlanCol title="Avalanche" r={cmp.avalanche} />
             <PlanCol title="Snowball" r={cmp.snowball} />
             <PlanCol title="Minimums only" r={cmp.minimumsOnly} />

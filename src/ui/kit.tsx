@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react';
 
-export const inputCls = 'w-full rounded border border-gray-300 px-2 py-1.5 text-sm';
-export const btn = 'rounded bg-gray-900 px-3 py-1.5 text-sm text-white disabled:opacity-40';
-export const btn2 = 'rounded border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-40';
-export const btnDanger = 'rounded bg-red-700 px-3 py-1.5 text-sm text-white disabled:opacity-40';
+// 16px text: iOS Safari zooms the page when a focused input is smaller than 16px.
+export const inputCls = 'w-full rounded-md border border-gray-300 bg-white px-2.5 py-2 text-base focus:border-gray-900 focus:outline-none focus:ring-1 focus:ring-gray-900';
+export const fileCls = 'block w-full text-sm text-gray-700 file:mr-3 file:rounded-md file:border file:border-gray-300 file:bg-white file:px-3 file:py-2 file:text-sm file:text-gray-900';
+export const btn = 'rounded-md bg-gray-900 px-3 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-40';
+export const btn2 = 'rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-900 hover:bg-gray-50 disabled:opacity-40';
+export const btnDanger = 'rounded-md bg-red-700 px-3 py-2 text-sm font-medium text-white hover:bg-red-800 disabled:opacity-40';
 
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   return (
@@ -16,7 +18,7 @@ export function Field({ label, children, hint }: { label: string; children: Reac
 }
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded border border-gray-200 p-3 ${className}`}>{children}</section>;
+  return <section className={`rounded-lg border border-gray-200 p-4 shadow-sm ${className.includes('bg-') ? '' : 'bg-white'} ${className}`}>{children}</section>;
 }
 
 export function Select<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: readonly (readonly [T, string])[] }) {

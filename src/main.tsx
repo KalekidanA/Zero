@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import App from './App';
+import { ErrorBoundary } from './ui/ErrorBoundary';
 import { app } from './app';
 import { attachLifecycle } from './services/store';
 
@@ -10,6 +11,8 @@ void app.actions.init();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary label="Zero">
+      <App />
+    </ErrorBoundary>
   </StrictMode>,
 );

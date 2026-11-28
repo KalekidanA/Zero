@@ -10,7 +10,7 @@ import {
   type ColumnMap, type CsvImportPlan, type ParsedCsv,
 } from '../services/csv/csv';
 import { dayLabel, money } from './format';
-import { btn, btn2, Card, Field, inputCls } from './kit';
+import { btn, btn2, Card, Field, inputCls, fileCls } from './kit';
 import { categoriesOf } from './txnActions';
 
 const NO_RULES: never[] = [];
@@ -96,7 +96,7 @@ export function CsvImport({ accounts, onClose }: { accounts: Account[]; onClose:
           </select>
         </Field>
         <Field label="Bank or card export (.csv)">
-          <input type="file" accept=".csv,text/csv" className="block w-full text-sm" onChange={(e) => void pick(e.target.files?.[0])} />
+          <input type="file" accept=".csv,text/csv" className={fileCls} onChange={(e) => void pick(e.target.files?.[0])} />
         </Field>
         {err && <p className="text-sm text-red-700">{err}</p>}
         {csv && map && (

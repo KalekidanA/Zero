@@ -11,13 +11,18 @@ import { ImportBackup } from './Backup';
 import { btn, btn2, Field, inputCls, Select } from './kit';
 import { FILING_STATUSES, INCOME_TYPES, STATEMENT_PERIODS } from './options';
 
-const Shell = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <div className="mx-auto max-w-md p-4">
-    <h1 className="mb-1 text-2xl font-semibold">Zero</h1>
-    <h2 className="mb-4 text-lg">{title}</h2>
+// The header already shows "Zero" once unlocked (legal + setup), so the brand line only shows while locked.
+const Shell = ({ title, children }: { title: string; children: React.ReactNode }) => {
+  const locked = useApp((s) => s.status !== 'unlocked');
+  return (
+  <div className="mx-auto w-full max-w-md p-4">
+    {locked && <h1 className="mb-1 mt-6 text-3xl font-bold tracking-tight">Zero</h1>}
+    {locked && <p className="mb-6 text-sm text-gray-600">Private money tracker. Everything stays on this device.</p>}
+    <h2 className="mb-4 text-xl font-semibold">{title}</h2>
     {children}
   </div>
-);
+  );
+};
 
 export function ProfilePicker() {
   const profiles = useApp((s) => s.profiles);

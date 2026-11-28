@@ -48,3 +48,11 @@
 - Manual check (headless Chromium, `vite preview`): phone: demo → CSV (3 new, 1 category → rule) → re-import 0 new → export → hard refresh → wrong pass rejected → unlock → intact. Laptop (separate storage): new profile → Import .zero (Replace) → overlapping CSV (1 new, 1 duplicate) → export with transfer password → phone Smart Merge shows 1 new → close tab, reopen → intact. No console errors.
 - Known issues: no "Share" sheet on iOS (download only; Safari saves to Files). Rule list is plain (no reorder). Transfers between two imported accounts are not linked (each side is an adjustment).
 - Next: Phase 6 — polish, empty states, error boundaries, custom subdomain, install steps.
+
+## Phase 6 — Ship + polish (2026-11-28)
+- Bugs: BUGS.md was empty, so a phone-width (320px) smoke test found 8 issues; all are logged and fixed. iOS input zoom (inputs now 16px), misleading −$1,500 spendable on an empty profile (Today now shows a setup card), wrapping action buttons, cramped strategy columns, SVG-only iOS icon, no error boundary, header menu not closing, tabs not scrolling to top. All are UI-only, so no math regression tests were needed.
+- Polish: gray-50 page with white shadowed cards, sticky blurred header and tab bar (active indicator, safe-area insets), larger headings and figures, styled file inputs, brand line on locked screens only. Error boundaries at the root and per tab (console only, no reporting).
+- Ship: PNG icons (apple-touch 180, 192, 512 + maskable). Vite `base` comes from `ZERO_BASE` (repo variable; `/` for a custom subdomain, default `/Zero/`). DEPLOY.md has exact Pages, subdomain, iPhone and Android steps. 181 tests green, tsc clean, build OK.
+- Manual 6.1 check (headless Chromium, iPhone SE viewport, `vite preview`): demo → hard refresh → wrong pass rejected → unlock → intact → new tab → intact. No console errors, no horizontal scroll at 320px.
+- Known issues: `main` holds only PLAN.md, so merge this branch to `main` to deploy (DEPLOY.md §1). The custom domain isn't configured yet because it needs your DNS. Legal text is still my own wording. Tax constants are still `VERIFIED: false`.
+- Next: daily use. Log issues in BUGS.md. After v1: Capacitor + Face ID (PLAN §9).

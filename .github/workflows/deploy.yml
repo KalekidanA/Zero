@@ -1,5 +1,7 @@
 # Deploys to https://kalekidana.github.io/Zero/ — code only; user data never leaves the browser.
 # One-time setup: repo Settings → Pages → Source: "GitHub Actions".
+# Custom subdomain (PLAN.md 6.3): set it in Settings → Pages → Custom domain, then add the repo
+# variable ZERO_BASE = /  (Settings → Secrets and variables → Actions → Variables) and re-run this workflow.
 name: Deploy to GitHub Pages
 
 on:
@@ -28,6 +30,8 @@ jobs:
       - run: npm ci
       - run: npm test          # a failing test blocks the deploy
       - run: npm run build     # tsc --noEmit && vite build
+        env:
+          ZERO_BASE: ${{ vars.ZERO_BASE || '/Zero/' }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

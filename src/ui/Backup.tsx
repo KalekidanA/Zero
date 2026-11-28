@@ -4,7 +4,7 @@ import { actions, useApp } from '../app';
 import { DecryptError } from '../services/crypto';
 import { backupDue, daysSinceBackup, openImportFile, planImport, type CollectionCounts, type ImportMode, type ImportPreview } from '../services/profileTransfer';
 import type { VaultData } from '../services/vaultData';
-import { btn, btn2, Card, Field, inputCls } from './kit';
+import { btn, btn2, Card, Field, inputCls, fileCls } from './kit';
 
 export function downloadText(filename: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: 'application/octet-stream' }));
@@ -127,7 +127,7 @@ export function ImportBackup({ replaceOnly = false, onDone }: { replaceOnly?: bo
 
   return (
     <div className="space-y-2">
-      <input type="file" className="block w-full text-sm" aria-label="Choose a .zero file" onChange={(e) => void pick(e.target.files?.[0])} />
+      <input type="file" className={fileCls} aria-label="Choose a .zero file" onChange={(e) => void pick(e.target.files?.[0])} />
       {text !== null && !incoming && (
         <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); void open(); }}>
           <Field label={`Password for ${fileName}`} hint="The passphrase of the profile it was exported from, or its transfer password.">

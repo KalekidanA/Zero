@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { createStore as idbStore } from 'idb-keyval';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Account, Transaction } from '../domain/types';
+import type { Account, RecurringItem, Transaction } from '../domain/types';
 import { DecryptError, encryptJSON, newKeyMaterial } from './crypto';
 import { backupDue, daysSinceBackup, openImportFile, planImport, replaceWith, smartMerge } from './profileTransfer';
 import { createAppStore } from './store';
@@ -36,7 +36,7 @@ describe('round trip phone ↔ laptop', () => {
     await phone.actions.flush();
     const file = await phone.actions.exportBackup(undefined, new Date('2026-11-28T15:00:00Z'));
     expect(file.filename).toMatch(/^zero-2026-11-2\d\.zero$/);
-    expect(JSON.parse(file.text)).toMatchObject({ app: 'zero', schema_version: 3, kdf: 'pbkdf2-sha256' });
+    expect(JSON.parse(file.text)).toMatchObject({ app: 'zero', schema_version: 4, kdf: 'pbkdf2-sha256' });
     expect(phone.store.getState().data!.meta.last_export_at).toBe('2026-11-28T15:00:00.000Z');
 
     // Laptop: new profile with a different passphrase; the file opens with the phone's passphrase.
@@ -114,6 +114,29 @@ describe('Smart Merge', () => {
   });
 });
 
+describe('Smart Merge — budget items (UPDATE_01 F1)', () => {
+  const item = (id: string, updated_at = T0, p: Partial<RecurringItem> = {}): RecurringItem => ({
+    id, updated_at, name: id, kind: 'expense', amount: 120_000, frequency: 'monthly', anchor_date: '2026-11-01',
+    category: 'Housing', is_essential: true, is_business: false, active: true, ...p,
+  });
+  it('adds new items, newer copy wins, tombstones respected', () => {
+    const cur = data({ budget: [item('rent'), item('phone', T2, { amount: 9_000 })] });
+    const inc = data({ budget: [item('rent', T1, { amount: 130_000 }), item('phone', T1, { amount: 8_000 }), item('pay', T0, { kind: 'income' }), item('gym', T1, { deleted_at: T1 })] });
+    const { data: out, preview } = smartMerge(cur, inc);
+    expect(out.budget.find((b) => b.id === 'rent')!.amount).toBe(130_000);
+    expect(out.budget.find((b) => b.id === 'phone')!.amount).toBe(9_000);
+    expect(out.budget.map((b) => b.id)).toEqual(['rent', 'phone', 'pay', 'gym']);
+    expect(preview.budget).toMatchObject({ added: 1, updated: 1, keptLocal: 1 });
+  });
+  it('a v3 file gains an empty budget on import', async () => {
+    const km = await newKeyMaterial('pw', ITER);
+    const v3 = { ...emptyVaultData(new Date(T0)), schema_version: 3 } as Partial<VaultData>;
+    delete v3.budget;
+    const out = await openImportFile(JSON.stringify(await encryptJSON(km, v3, 3)), 'pw');
+    expect(out.budget).toEqual([]);
+  });
+});
+
 describe('Replace', () => {
   it('file wins wholesale; preview counts what is removed; newer consent kept', () => {
     const cur = data({ accounts: [acct('a'), acct('b', T0, { deleted_at: T0 })], transactions: [txn('t')], consent: { id: 'c', updated_at: T2, terms_version: '1', accepted_at: T2 } });
@@ -132,7 +155,7 @@ describe('migrations on import', () => {
     const v1 = { schema_version: 1, profile: null, consent: null, accounts: [acct('a')], transactions: [], wealth: null, meta: { created_at: T0 } };
     const text = JSON.stringify(await encryptJSON(km, v1, 1));
     const out = await openImportFile(text, 'pw');
-    expect(out.schema_version).toBe(3);
+    expect(out.schema_version).toBe(4);
     expect(out.csv_mappings).toEqual([]);
     expect(out.rules.length).toBeGreaterThan(0);
     expect(out.accounts).toEqual([acct('a')]);

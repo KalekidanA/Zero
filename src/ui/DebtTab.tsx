@@ -12,7 +12,9 @@ import { parseDollars } from '../lib/money';
 import { formatRate } from '../lib/rate';
 import { centsToInput, money, monthLabel, moneyOrDash, pct } from './format';
 import { btn, btn2, Card, formGrid, inputCls } from './kit';
-import { useLedger } from './derived';
+import { useBudget, useLedger } from './derived';
+import { Money } from './Money';
+import { planBudget } from '../domain/budget';
 import { STRATEGIES } from './options';
 import { setProfile } from './profileActions';
 
@@ -145,7 +147,11 @@ function StrategyPanel({ accounts }: { accounts: Account[] }) {
   const profile = useApp((s) => s.data?.profile ?? null);
   const [includeMortgage, setIncludeMortgage] = useState(false);
   const [budgetText, setBudgetText] = useState(centsToInput(profile?.monthly_debt_budget));
-  const budget = budgetText.trim() ? parseDollars(budgetText) : null;
+  // UPDATE_01 F4: default to "Available for debt repayment" from the budget; "Use a custom amount" switches to the typed one.
+  const { capacity } = useBudget();
+  const fromBudget = capacity.hasBudget && (profile?.debt_budget_source ?? 'budget') === 'budget';
+  const budgetAmount = planBudget(capacity, includeMortgage);
+  const budget = fromBudget ? budgetAmount : budgetText.trim() ? parseDollars(budgetText) : null;
   const asOf = today();
   const opts = { asOf, includeMortgage };
   const cmp = budget && budget > 0 ? compareStrategies(accounts, budget, opts) : null;
@@ -177,13 +183,24 @@ function StrategyPanel({ accounts }: { accounts: Account[] }) {
   return (
     <Card>
       <h2 className="mb-2 font-medium">Payoff strategy</h2>
-      <div className="flex items-end gap-2">
-        <label className="flex-1 text-sm">Monthly debt budget ($)
-          <input className={inputCls} inputMode="decimal" value={budgetText} onChange={(e) => setBudgetText(e.target.value)} onBlur={saveBudget} onKeyDown={(e) => e.key === 'Enter' && saveBudget()} />
-        </label>
-      </div>
+      {fromBudget ? (
+        <div className="rounded-md bg-gray-50 p-2 text-sm">
+          <div className="flex justify-between gap-2"><span>Monthly debt budget <span className="text-xs text-gray-600">(From your budget)</span></span><Money value={budgetAmount} kind="auto" className="font-semibold" /></div>
+          {!includeMortgage && capacity.mortgageMinimums > 0 && <p className="text-xs text-gray-600">Available for debt repayment {money(capacity.available)} − mortgage payment {money(capacity.mortgageMinimums)}</p>}
+          {budgetAmount <= 0 && <p className="text-xs text-rose-700">Your budget leaves nothing for debt. Trim expenses or add income, or use a custom amount.</p>}
+        </div>
+      ) : (
+        <div className="flex items-end gap-2">
+          <label className="flex-1 text-sm">Monthly debt budget ($)
+            <input className={inputCls} inputMode="decimal" value={budgetText} onChange={(e) => setBudgetText(e.target.value)} onBlur={saveBudget} onKeyDown={(e) => e.key === 'Enter' && saveBudget()} />
+          </label>
+        </div>
+      )}
+      {capacity.hasBudget && (
+        <label className="mt-2 flex items-center gap-2 text-xs"><input type="checkbox" checked={!fromBudget} onChange={(e) => setProfile({ debt_budget_source: e.target.checked ? 'custom' : 'budget' })} /> Use a custom amount</label>
+      )}
       <label className="mt-2 flex items-center gap-2 text-xs"><input type="checkbox" checked={includeMortgage} onChange={(e) => setIncludeMortgage(e.target.checked)} /> Include mortgage</label>
-      {budget === null && budgetText.trim() !== '' && <p className="text-xs text-red-700">Enter a dollar amount.</p>}
+      {!fromBudget && budget === null && budgetText.trim() !== '' && <p className="text-xs text-red-700">Enter a dollar amount.</p>}
       {cmp && (
         <>
           <div className="mt-3 grid grid-cols-1 gap-2 text-xs min-[420px]:grid-cols-3">
@@ -220,7 +237,7 @@ function StrategyPanel({ accounts }: { accounts: Account[] }) {
       </button>
       {toast && <p role="status" className="mt-2 rounded-md bg-emerald-50 p-2 text-center text-sm text-emerald-700">Plan saved</p>}
       {target && <p className="mt-3 rounded bg-gray-900 p-2 text-sm text-white">Current target: <strong>{target.account.name}</strong> — pay {money(target.payment)} this month.</p>}
-      {!budget && <p className="mt-2 text-xs text-gray-500">Enter your monthly debt budget to compare strategies.</p>}
+      {!budget && !fromBudget && <p className="mt-2 text-xs text-gray-500">Enter your monthly debt budget to compare strategies.</p>}
     </Card>
   );
 }

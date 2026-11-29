@@ -1,6 +1,7 @@
 // Tab 4: profile, milestones, backup (.zero export/import), category rules, storage status, lock / switch, delete profile.
 import { setStarterTarget } from './profileActions';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { BudgetSection } from './Budget';
 import { actions, useApp } from '../app';
 import type { Profile, WealthConfig, WealthStage } from '../domain/types';
 import { STAGE_NAMES, wealthOrDefault } from '../domain/wealthEngine';
@@ -14,7 +15,8 @@ import { CategoryRules } from './CategoryRules';
 import { btn, btn2, btnDanger, Card, Field, inputCls, Select } from './kit';
 import { FILING_STATUSES, INCOME_TYPES, STATEMENT_PERIODS } from './options';
 
-export function SettingsTab() {
+export function SettingsTab({ focus }: { focus?: string } = {}) {
+  useEffect(() => { if (focus) document.getElementById(focus)?.scrollIntoView(); }, [focus]);
   const profile = useApp((s) => s.data?.profile ?? null);
   const persistence = useApp((s) => s.storagePersistence);
   const profileId = useApp((s) => s.profileId);
@@ -50,6 +52,7 @@ export function SettingsTab() {
           </div>
         </Card>
       )}
+      {profile && <div id="budget" className="scroll-mt-20"><BudgetSection /></div>}
       {profile && <WealthSettings income={profile.income_type} />}
       <BackupCard />
       <CategoryRules />

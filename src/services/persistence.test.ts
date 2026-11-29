@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { createStore as idbStore, get } from 'idb-keyval';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Account } from '../domain/types';
+import type { Account, RecurringItem } from '../domain/types';
 import { attachLifecycle, createAppStore } from './store';
 import { DecryptError } from './crypto';
 import { blobKey, Vault } from './vault';
@@ -47,6 +47,24 @@ describe('persistence (6.1)', () => {
     await b.actions.unlock(id, 'pass phrase');
     expect(b.store.getState().data).toEqual(saved);
     expect(b.store.getState().data!.accounts[0]).toEqual(card);
+  });
+
+  it('budget items and the debt-budget source survive a reload (UPDATE_01 F)', async () => {
+    const { vault } = freshVault();
+    const a = createAppStore(vault(), { debounceMs: 10 });
+    await a.actions.createProfile('Me', 'pass phrase');
+    const id = a.store.getState().profileId!;
+    const item: RecurringItem = {
+      id: 'pay', updated_at: '2026-11-01T00:00:00.000Z', name: 'Paycheck', kind: 'income', amount: 200_000, frequency: 'biweekly',
+      anchor_date: '2026-11-20', category: 'Salary', is_essential: false, is_business: false, active: true,
+    };
+    a.actions.update((d) => ({ ...d, budget: [item] }));
+    await a.actions.flush();
+    const b = createAppStore(vault());
+    await b.actions.init();
+    await b.actions.unlock(id, 'pass phrase');
+    expect(b.store.getState().data!.budget).toEqual([item]);
+    expect(b.store.getState().data!.schema_version).toBe(4);
   });
 
   it('debounced autosave writes without an explicit flush', async () => {
@@ -168,7 +186,7 @@ describe('persistence (6.1)', () => {
 
   it('migrate: v0 data gets empty collections; newer schema is refused', () => {
     const m = migrate({ meta: { created_at: 'x' } }, 0);
-    expect(m).toMatchObject({ schema_version: 3, accounts: [], transactions: [], profile: null, consent: null, wealth: null, csv_mappings: [] });
+    expect(m).toMatchObject({ schema_version: 4, accounts: [], transactions: [], profile: null, consent: null, wealth: null, csv_mappings: [], budget: [] });
     expect(m.rules.length).toBeGreaterThan(0);
     expect(() => migrate({}, 99)).toThrow(/newer version/);
   });
@@ -177,7 +195,7 @@ describe('persistence (6.1)', () => {
     const w = { id: 'w', updated_at: 'x', starter_buffer_target: 150_000, emergency_fund_months: 6, has_education_goal: false };
     const p = { id: 'p', updated_at: 'x', display_name: 'Me', income_type: 'w2', filing_status: 'single', state_code: 'VA', statement_period: 'monthly', tax_year: 2026, debt_strategy: 'avalanche' };
     const m = migrate({ meta: { created_at: 'x' }, wealth: w, profile: p, rules: [], csv_mappings: [] }, 2);
-    expect(m.schema_version).toBe(3);
+    expect(m.schema_version).toBe(4);
     expect(m.wealth).toMatchObject({ starter_buffer_target: 100_000, starter_buffer_user_set: false });
     expect(m.profile!.account_sort).toBe('due_soonest');
     expect(migrate({ meta: { created_at: 'x' }, wealth: { ...w, starter_buffer_target: 250_000 }, rules: [], csv_mappings: [] }, 2).wealth!.starter_buffer_target).toBe(250_000);

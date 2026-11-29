@@ -78,7 +78,7 @@ function Tabs() {
           {tab === 'Today' && <TodayTab onGo={go} />}
           {tab === 'Debt' && <DebtTab initialOpenId={debtId} />}
           {tab === 'Money' && <MoneyTab />}
-          {tab === 'Settings' && <SettingsTab />}
+          {tab === 'Settings' && <SettingsTab focus={debtId} />}
         </ErrorBoundary>
       </main>
       <nav className="sticky bottom-0 z-20 grid grid-cols-4 border-t border-gray-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">

@@ -66,3 +66,11 @@
 - Checks: 201 tests, tsc clean, build OK. Headless iPhone SE: demo → starter $1,500 → Snowball plan → Today reorders → Money sort Name → personal loan added (0 overlaps, 16px inputs, no h-scroll) → reload → unlock → all kept. No console errors.
 - Choices / known issues: payoff months in the Today list come from each debt's own payment (not the budget rollover plan). Debt rows are planned obligations; other expense rows are what's logged so far. Custom order still lives in each debt's `custom_priority`.
 - Next: daily use; log issues in BUGS.md.
+
+## Update 01 F — Budget → Available for debt repayment (2026-11-29)
+- Data: `RecurringItem` (income/expense, 6 frequencies, anchor date, essential/business, active; soft delete). Schema v4 (`budget: []`), Smart Merge + Replace + import preview count, persistence reload test. `Profile.debt_budget_source`.
+- Domain `budget.ts` (+15 tests): `toMonthly` (exact factors, half-even once), `toPeriod`, `budgetTotals`, `debtCapacity` (income − tax − living = available; − minimums = extra to focus debt / shortfall), `budgetTaxReserveMonthly` (tax engine on the budget's own annualized income, not YTD), `planBudget`, `budgetStatement`, `plannedVsActual`, debt-name hint.
+- UI: Settings → Budget (income/expense lists with grey /mo, presets, mobile-safe form, "debt payments come from your Debt tab" hint). Today: budget-based statement + Available / Minimums / Extra to {focus} block, per paycheck + per month, red shortfall banner, empty-state link. Debt: budget defaults to Available ("From your budget") with "Use a custom amount". Money cash flow: Planned vs Actual income/expenses.
+- Checks: 216 tests, tsc clean, build OK. Headless iPhone SE: demo → paycheck $2,000 bi-weekly + rent $1,200 → Today Available $3,133.33, Extra $910.70 → Debt budget $1,616.37 → Money planned vs actual → reload → unlock → same. No console errors, no h-scroll.
+- Choices: the Debt-tab plan budget = Available − mortgage minimum unless "Include mortgage" is on (Available covers every minimum). Without budget items, Today keeps the logged-transactions statement. Planned vs Actual leaves out debt payments and interest on both sides.
+- Next: backlog — paycheck-by-paycheck bill calendar from `anchor_date`.

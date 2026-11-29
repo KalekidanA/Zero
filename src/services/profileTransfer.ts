@@ -43,6 +43,7 @@ export interface ImportPreview {
   accounts: CollectionCounts;
   transactions: CollectionCounts;
   rules: CollectionCounts;
+  budget: CollectionCounts;
   /** Replace only: live records on this device that the file doesn't have. */
   removed: { accounts: number; transactions: number };
   /** Which profile settings win. */
@@ -92,6 +93,7 @@ export function smartMerge(cur: VaultData, inc: VaultData): { data: VaultData; p
   const transactions = mergeById<Transaction>(cur.transactions, inc.transactions, (t) => !!t.import_hash && hashes.has(t.import_hash));
   const rules = mergeById(cur.rules, inc.rules);
   const csv = mergeById(cur.csv_mappings, inc.csv_mappings);
+  const budget = mergeById(cur.budget, inc.budget);
   const profile = newerSingleton(cur.profile, inc.profile);
   return {
     data: {
@@ -103,10 +105,11 @@ export function smartMerge(cur: VaultData, inc: VaultData): { data: VaultData; p
       transactions: transactions.list,
       rules: rules.list,
       csv_mappings: csv.list,
+      budget: budget.list,
       meta: { ...cur.meta, last_export_at: maxIso(cur.meta.last_export_at, inc.meta.last_export_at) },
     },
     preview: {
-      mode: 'merge', accounts: accounts.counts, transactions: transactions.counts, rules: rules.counts,
+      mode: 'merge', accounts: accounts.counts, transactions: transactions.counts, rules: rules.counts, budget: budget.counts,
       removed: { accounts: 0, transactions: 0 }, profileFrom: profile && profile === inc.profile && profile !== cur.profile ? 'file' : 'device',
     },
   };
@@ -122,7 +125,7 @@ export function replaceWith(cur: VaultData, inc: VaultData): { data: VaultData; 
       meta: { ...inc.meta, last_export_at: maxIso(cur.meta.last_export_at, inc.meta.last_export_at) },
     },
     preview: {
-      mode: 'replace', accounts: counts(inc.accounts), transactions: counts(inc.transactions), rules: counts(inc.rules),
+      mode: 'replace', accounts: counts(inc.accounts), transactions: counts(inc.transactions), rules: counts(inc.rules), budget: counts(inc.budget),
       removed: { accounts: liveCount(cur.accounts), transactions: liveCount(cur.transactions) }, profileFrom: 'file',
     },
   };

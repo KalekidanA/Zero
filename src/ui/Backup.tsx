@@ -84,6 +84,7 @@ function PreviewCounts({ p }: { p: ImportPreview }) {
       <li>{countLine('Accounts', p.accounts, p.mode)}</li>
       <li>{countLine('Transactions', p.transactions, p.mode)}</li>
       <li>{countLine('Category rules', p.rules, p.mode)}</li>
+      <li>{countLine('Budget items', p.budget, p.mode)}</li>
       <li>Profile settings from: {p.profileFrom === 'file' ? 'the file' : 'this device'}</li>
     </ul>
   );

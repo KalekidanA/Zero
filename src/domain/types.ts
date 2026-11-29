@@ -34,6 +34,8 @@ export interface Profile extends BaseRecord {
   /** Used until 3 months of data exist. */
   essential_monthly_estimate?: Cents;
   debt_strategy: DebtStrategy;
+  /** Debt page budget: 'budget' = Available for debt repayment (default when budget items exist); 'custom' = monthly_debt_budget. */
+  debt_budget_source?: 'budget' | 'custom';
   /** Set when the user saves a plan on the Debt tab ("Use … as my plan"). */
   debt_strategy_saved_at?: ISODateTime;
   monthly_debt_budget?: Cents;
@@ -141,6 +143,23 @@ export const DEFAULT_STARTER_BUFFER_TARGET: Cents = 100_000;
 
 export function defaultEmergencyFundMonths(income: IncomeType): number {
   return income === 'w2' ? 3 : 6;
+}
+
+export type BudgetFrequency = 'weekly' | 'biweekly' | 'semimonthly' | 'monthly' | 'quarterly' | 'annual';
+
+/** Planned income or bill (UPDATE_01 F1). Debt payments are NOT budget items; they come from debt accounts. */
+export interface RecurringItem extends BaseRecord {
+  name: string;
+  kind: 'income' | 'expense';
+  /** Positive cents per occurrence. */
+  amount: Cents;
+  frequency: BudgetFrequency;
+  /** A real pay/bill date (for a future bill calendar). */
+  anchor_date: ISODate;
+  category: string;
+  is_essential: boolean;
+  is_business: boolean;
+  active: boolean;
 }
 
 /** CSV auto-categorize rule (PLAN.md 7): merchant contains `contains` → `category`. */

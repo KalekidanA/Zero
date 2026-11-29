@@ -8,13 +8,14 @@ import { newTransaction } from '../domain/ledger';
 import { balanceSheet, netWorth, starterFundProgress } from '../domain/networth';
 import { periodContaining } from '../domain/periods';
 import { periodStatement } from '../domain/statement';
+import { budgetStatement, toPeriod } from '../domain/budget';
 import { taxSetAsideFor } from '../domain/tax';
 import { wealthOrDefault } from '../domain/wealthEngine';
 import type { DebtStrategy } from '../domain/types';
 import { parseDollars } from '../lib/money';
 import { formatRate } from '../lib/rate';
 import type { Tab } from '../App';
-import { useLedger, useTaxVault } from './derived';
+import { useBudget, useLedger, useTaxVault } from './derived';
 import { centsToInput, money, monthLabel, pct, periodLabel } from './format';
 import { btn, btn2, Card, inputCls } from './kit';
 import { Money } from './Money';
@@ -41,6 +42,7 @@ export function TodayTab({ onGo }: { onGo?: (tab: Tab, debtId?: string) => void 
   const { raw, current, txns, asOf } = useLedger();
   const [panel, setPanel] = useState<Panel>(null);
   const vault = useTaxVault();
+  const budget = useBudget();
 
   const result = useMemo(() => {
     if (!profile) return null;
@@ -53,13 +55,18 @@ export function TodayTab({ onGo }: { onGo?: (tab: Tab, debtId?: string) => void 
     return {
       nw: netWorth(current),
       sheet: balanceSheet(current),
-      statement: periodStatement(txns, current, period, asOf, { biweeklyAnchor: anchor, taxSetAside: setAside.amount, strategy }),
-      taxMissing: setAside.missing,
+      // With a budget the statement is planned cash flow; without one it falls back to what's been logged.
+      statement: budget.capacity.hasBudget
+        ? budgetStatement(budget.items, current, period, asOf, { biweeklyAnchor: anchor, taxSetAsideMonthly: budget.tax.amount, strategy })
+        : periodStatement(txns, current, period, asOf, { biweeklyAnchor: anchor, taxSetAside: setAside.amount, strategy }),
+      taxMissing: budget.capacity.hasBudget ? budget.tax.missing : setAside.missing,
+      cap: budget.capacity,
+      perPeriod: { available: toPeriod(budget.capacity.available, period), extra: toPeriod(budget.capacity.extra, period), shortfall: toPeriod(budget.capacity.shortfall, period) },
       starter: starterFundProgress(current, wealth.starter_buffer_target),
       order: debtOrder(current, strategy, { asOf }),
       strategy,
     };
-  }, [profile, savedWealth, raw, current, txns, asOf]);
+  }, [profile, savedWealth, raw, current, txns, asOf, budget]);
   const categories = useMemo(() => categoriesOf(txns), [txns]);
 
   if (panel === 'txn' && raw.length > 0) {
@@ -101,7 +108,9 @@ export function TodayTab({ onGo }: { onGo?: (tab: Tab, debtId?: string) => void 
     );
   }
 
-  const { nw, sheet, statement: st, starter, order } = result;
+  const { nw, sheet, statement: st, starter, order, cap, perPeriod } = result;
+  const monthly = profile.statement_period === 'monthly';
+  const paycheck = profile.statement_period === 'biweekly' ? 'per paycheck' : 'per year';
   const hasBusinessIncome = profile.income_type !== 'w2' || txns.some((t) => t.type === 'income' && t.is_business);
   return (
     <div className="space-y-3">
@@ -119,7 +128,7 @@ export function TodayTab({ onGo }: { onGo?: (tab: Tab, debtId?: string) => void 
 
       <Card>
         <div className="mb-2 flex items-baseline justify-between gap-2">
-          <h3 className="font-medium">{PERIOD_TITLES[profile.statement_period]} statement</h3>
+          <h3 className="font-medium">{PERIOD_TITLES[profile.statement_period]} statement{cap.hasBudget ? ' (budget)' : ''}</h3>
           <span className="text-xs text-gray-500">{periodLabel(profile.statement_period, st.range)}</span>
         </div>
         <div className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Income</div>
@@ -129,11 +138,36 @@ export function TodayTab({ onGo }: { onGo?: (tab: Tab, debtId?: string) => void 
         <div className="mt-3 text-xs font-semibold uppercase tracking-wide text-rose-700">Expenses</div>
         {st.expenses.map((r) => <Line key={r.key} label={r.label} value={r.amount} kind="debt" />)}
         <Line label="Total Expenses" value={st.totalExpenses} kind="debt" strong />
+        {cap.hasBudget && (
+          <div className={`mt-3 rounded-md border p-3 ${cap.available < 0 ? `${tone.debt.bg} ${tone.debt.border}` : `${tone.cash.bg} ${tone.cash.border}`}`}>
+            <div className="flex items-baseline justify-between gap-2 font-semibold">
+              <span>Available for debt repayment</span><Money value={cap.available} kind="auto" className="text-lg" />
+            </div>
+            {!monthly && <p className="text-xs text-gray-700">{money(perPeriod.available)} {paycheck} · {money(cap.available)}/month</p>}
+            <p className="mt-1 text-sm">
+              Minimums: <Money value={cap.minimums} kind="debt" />
+              {cap.focus && <> · <strong>Extra to {cap.focus.name}: <Money value={cap.extra} kind="cash" /></strong></>}
+              {!monthly && cap.extra > 0 && <span className="text-xs text-gray-600"> ({money(perPeriod.extra)} {paycheck})</span>}
+            </p>
+            {cap.shortfall > 0 && (
+              <p role="alert" className="mt-2 rounded-md bg-rose-600 p-2 text-sm font-medium text-white">
+                Short {money(cap.shortfall)}/month{!monthly ? ` (${money(perPeriod.shortfall)} ${paycheck})` : ''} to cover minimums. Trim expenses or add income.
+              </p>
+            )}
+          </div>
+        )}
         <div className="mt-2 flex justify-between gap-2 border-t-2 border-gray-300 pt-2 font-bold">
           <span>Net cash flow</span><Money value={st.netCashFlow} kind="auto" />
         </div>
         {result.taxMissing && <p className="mt-1 text-xs text-red-700">Tax set-aside not calculated: {result.taxMissing}.</p>}
-        <p className="mt-1 text-xs text-gray-500">Debt rows use your planned payment, else the minimum. Other rows are what you’ve logged so far.</p>
+        <p className="mt-1 text-xs text-gray-500">Debt rows use your planned payment, else the minimum. {cap.hasBudget ? 'Other rows come from your budget.' : 'Other rows are what you’ve logged so far.'}</p>
+        {cap.hasBudget
+          ? onGo && <button className="mt-1 text-sm underline" onClick={() => onGo('Settings', 'budget')}>Edit budget</button>
+          : onGo && (
+            <button className={`${btn2} mt-2 w-full whitespace-normal text-left`} onClick={() => onGo('Settings', 'budget')}>
+              Add your income and bills to see how much you can put toward debt →
+            </button>
+          )}
       </Card>
 
       <StarterFund current={starter.current} target={starter.target} progress={starter.progress} income={profile.income_type} />

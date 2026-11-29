@@ -6,6 +6,10 @@ import { withCurrentBalances } from '../domain/ledger';
 import type { Account, Transaction } from '../domain/types';
 import { today } from '../lib/date';
 import { taxVault } from '../domain/tax';
+import { budgetTaxReserveMonthly, debtCapacity } from '../domain/budget';
+import type { RecurringItem } from '../domain/types';
+
+const NO_ITEMS: RecurringItem[] = [];
 
 const NO_ACCOUNTS: Account[] = [];
 const NO_TXNS: Transaction[] = [];
@@ -28,4 +32,17 @@ export function useTaxVault() {
   const profile = useApp((s) => s.data?.profile ?? null);
   const { raw, txns, asOf } = useLedger();
   return useMemo(() => (profile ? taxVault({ txns, accounts: raw, profile, asOf }) : null), [profile, raw, txns, asOf]);
+}
+
+/** Live budget items and the monthly debt capacity from them (UPDATE_01 F). */
+export function useBudget() {
+  const profile = useApp((s) => s.data?.profile ?? null);
+  const all = useApp((s) => s.data?.budget ?? NO_ITEMS);
+  const { current, asOf } = useLedger();
+  return useMemo(() => {
+    const items = live(all);
+    const tax = profile ? budgetTaxReserveMonthly(items, profile) : { amount: 0 };
+    const strategy = profile?.debt_strategy_saved_at ? profile.debt_strategy : 'avalanche';
+    return { items, tax, capacity: debtCapacity(items, current, tax.amount, { asOf, strategy }) };
+  }, [all, profile, current, asOf]);
 }

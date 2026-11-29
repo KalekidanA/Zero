@@ -1,5 +1,5 @@
 // The decrypted contents of one profile's blob.
-import type { Account, CategoryRule, CsvMapping, LegalConsent, Profile, Transaction, WealthConfig } from '../domain/types';
+import type { Account, CategoryRule, CsvMapping, LegalConsent, Profile, RecurringItem, Transaction, WealthConfig } from '../domain/types';
 import { defaultCategoryRules } from '../domain/categorize';
 import { DEFAULT_SORT_KEY, DEFAULT_STARTER_BUFFER_TARGET } from '../domain/types';
 import { SCHEMA_VERSION } from './crypto';
@@ -17,6 +17,8 @@ export interface VaultData {
   rules: CategoryRule[];
   /** Saved CSV column mappings (v2). */
   csv_mappings: CsvMapping[];
+  /** Budget: recurring income and bills (v4). */
+  budget: RecurringItem[];
   meta: { created_at: string; last_export_at?: string };
 }
 
@@ -30,6 +32,7 @@ export function emptyVaultData(now = new Date()): VaultData {
     wealth: null,
     rules: defaultCategoryRules(now),
     csv_mappings: [],
+    budget: [],
     meta: { created_at: now.toISOString() },
   };
 }
@@ -59,6 +62,8 @@ export function migrate(data: unknown, fromVersion: number): VaultData {
     }
     if (d.profile && !d.profile.account_sort) d.profile = { ...d.profile, account_sort: DEFAULT_SORT_KEY };
   }
+  // v3 → v4: budget (recurring income and bills).
+  if (fromVersion < 4) d.budget ??= [];
   d.schema_version = SCHEMA_VERSION;
   return d as VaultData;
 }

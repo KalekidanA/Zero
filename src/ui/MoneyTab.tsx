@@ -12,7 +12,8 @@ import { DEFAULT_SORT_KEY, type Account, type SortKey, type StatementPeriod, typ
 import { daysBetween, isISODate, today } from '../lib/date';
 import { parseDollars } from '../lib/money';
 import { AccountForm } from './AccountForm';
-import { useLedger } from './derived';
+import { useBudget, useLedger } from './derived';
+import { plannedVsActual } from '../domain/budget';
 import { centsToInput, dayLabel, money, periodLabel, shortDayLabel } from './format';
 import { Money } from './Money';
 import { setProfile } from './profileActions';
@@ -190,6 +191,8 @@ function CashFlow() {
   const range = useMemo(() => shiftPeriod(kind, periodContaining(kind, asOf, anchor), offset, anchor), [kind, asOf, anchor, offset]);
   const setAside = useMemo(() => (profile ? taxSetAsideFor(txns, raw, profile, range, asOf) : { amount: 0 }), [profile, txns, raw, range, asOf]);
   const cf = useMemo(() => cashFlowStatement(txns, raw, range, { taxSetAside: setAside.amount }), [txns, raw, range, setAside.amount]);
+  const { capacity } = useBudget();
+  const pva = useMemo(() => (capacity.hasBudget ? plannedVsActual(capacity, cf, kind) : null), [capacity, cf, kind]);
   const Row = ({ label, value, sign = '−', strong = false }: { label: string; value: number; sign?: string; strong?: boolean }) => (
     <div className={`flex justify-between py-1 text-sm ${strong ? 'border-t font-semibold' : ''}`}>
       <span>{label}</span><span className="tabular-nums">{sign} {money(value)}</span>
@@ -218,6 +221,19 @@ function CashFlow() {
       <div className={`flex justify-between border-t py-1 font-semibold ${cf.netCashFlow < 0 ? 'text-red-700' : 'text-emerald-700'}`}>
         <span>Net cash flow ({cf.netCashFlow < 0 ? 'deficit' : 'surplus'})</span><span className="tabular-nums">{money(cf.netCashFlow)}</span>
       </div>
+      {pva && (
+        <div className="mt-2 rounded-md bg-gray-50 p-2 text-sm">
+          <div className="mb-1 grid grid-cols-[1fr_auto_auto] gap-x-3 text-xs text-gray-600"><span>Planned vs Actual</span><span className="text-right">Planned</span><span className="text-right">Actual</span></div>
+          <div className="grid grid-cols-[1fr_auto_auto] gap-x-3">
+            <span>Total income</span><Money value={pva.plannedIncome} kind="cash" className="text-right" /><Money value={pva.actualIncome} kind="cash" className="text-right" />
+            <span>Total expenses</span><Money value={pva.plannedExpenses} kind="debt" className="text-right" /><Money value={pva.actualExpenses} kind="debt" className="text-right" />
+          </div>
+          <p className={`mt-1 text-xs ${pva.expenseDiff > 0 ? 'font-medium text-rose-700' : 'text-emerald-700'}`}>
+            {pva.expenseDiff > 0 ? `Spending is ${money(pva.expenseDiff)} over budget this period.` : `Spending is ${money(-pva.expenseDiff)} under budget this period.`}
+          </p>
+          <p className="text-xs text-gray-500">Expenses here leave out debt payments and interest (they come from the Debt tab).</p>
+        </div>
+      )}
       <p className="mt-2 text-xs text-gray-600">Info: debt principal paid {money(cf.debtPrincipalPaid)} · estimated tax paid {money(cf.taxPaid)}. Transfers between your accounts aren’t counted.</p>
       {setAside.missing
         ? <p className="text-xs text-red-700">Tax set-aside not calculated: {setAside.missing}.</p>

@@ -6,14 +6,18 @@ import { cashFlowStatement } from '../domain/cashflow';
 import { taxSetAsideFor } from '../domain/tax';
 import { filterTransactions, newTransaction, TYPE_LABELS, valueSign } from '../domain/ledger';
 import { netWorth } from '../domain/networth';
-import { periodContaining, shiftPeriod, type DateRange } from '../domain/periods';
-import type { Account, StatementPeriod, Transaction, TransactionType } from '../domain/types';
-import { isISODate, today } from '../lib/date';
+import { periodContaining, shiftPeriod } from '../domain/periods';
+import { accountNextDue, sortAccounts } from '../domain/accountSort';
+import { DEFAULT_SORT_KEY, type Account, type SortKey, type StatementPeriod, type Transaction, type TransactionType } from '../domain/types';
+import { daysBetween, isISODate, today } from '../lib/date';
 import { parseDollars } from '../lib/money';
 import { AccountForm } from './AccountForm';
 import { useLedger } from './derived';
-import { centsToInput, dayLabel, money, monthLabel } from './format';
-import { btn, btn2, btnDanger, Card, inputCls } from './kit';
+import { centsToInput, dayLabel, money, periodLabel, shortDayLabel } from './format';
+import { Money } from './Money';
+import { setProfile } from './profileActions';
+import { tone } from './tokens';
+import { btn, btn2, btnDanger, Card, formGrid, inputCls } from './kit';
 import { STATEMENT_PERIODS } from './options';
 import { TransactionForm } from './TransactionForm';
 import { categoriesOf, defaultTxnAccount, deleteTransaction, saveTransactions } from './txnActions';
@@ -38,11 +42,21 @@ export function MoneyTab() {
   }
   return (
     <div className="space-y-4">
-      <Card className="bg-slate-100">
+      <div className="grid grid-cols-2 gap-3">
+        <Card className={`${tone.cash.bg} ${tone.cash.border}`}>
+          <div className="text-sm text-emerald-800">Cash</div>
+          <Money value={nw.cash} kind="cash" className="block text-xl font-semibold" />
+        </Card>
+        <Card className={`${tone.debt.bg} ${tone.debt.border}`}>
+          <div className="text-sm text-rose-800">Debt</div>
+          <Money value={nw.debt} kind="debt" className="block text-xl font-semibold" />
+        </Card>
+      </div>
+      <Card>
         <div className="text-sm text-gray-600">Net worth</div>
-        <div className={`text-2xl font-semibold tabular-nums ${nw.netWorth < 0 ? 'text-red-700' : ''}`}>{money(nw.netWorth)}</div>
+        <Money value={nw.netWorth} kind="auto" className="block text-3xl font-bold tracking-tight" />
         <p className="mt-1 text-xs text-gray-600">
-          Cash {money(nw.cash)} + investments {money(nw.investments)} − debt {money(nw.debt)}
+          Cash {money(nw.cash)} + Investments {money(nw.investments)} − Debt {money(nw.debt)}
         </p>
         <p className="text-xs text-gray-600">Personal {money(nw.personal.netWorth)} · Business {money(nw.business.netWorth)}</p>
       </Card>
@@ -60,7 +74,13 @@ export function MoneyTab() {
 
 function Accounts({ raw, current, onEdit }: { raw: Account[]; current: Account[]; onEdit: (a: Account) => void }) {
   const [reconciling, setReconciling] = useState<string | null>(null);
+  const sortKey = useApp((s) => s.data?.profile?.account_sort ?? DEFAULT_SORT_KEY);
+  const asOf = today();
   const bal = new Map(current.map((a) => [a.id, a.balance_snapshot]));
+  const sorted = useMemo(() => {
+    const rawById = new Map(raw.map((a) => [a.id, a]));
+    return sortAccounts(current, sortKey, asOf).flatMap((a) => rawById.get(a.id) ?? []);
+  }, [raw, current, sortKey, asOf]);
   return (
     <>
       <div className="flex items-center justify-between">
@@ -68,8 +88,9 @@ function Accounts({ raw, current, onEdit }: { raw: Account[]; current: Account[]
         <button className={btn} onClick={() => onEdit(newAccount('checking', today()))}>+ Add account</button>
       </div>
       {raw.length === 0 && <p className="text-sm text-gray-500">No accounts yet. Add your checking account, cards and loans.</p>}
+      {raw.length > 1 && <SortSelect value={sortKey} onChange={(k) => setProfile({ account_sort: k })} />}
       {ACCOUNT_GROUPS.map((g) => {
-        const list = raw.filter((a) => accountGroup(a.kind) === g);
+        const list = sorted.filter((a) => accountGroup(a.kind) === g);
         if (!list.length) return null;
         return (
           <Card key={g}>
@@ -77,17 +98,24 @@ function Accounts({ raw, current, onEdit }: { raw: Account[]; current: Account[]
             <ul className="divide-y">
               {list.map((a) => {
                 const now = bal.get(a.id) ?? a.balance_snapshot;
+                const due = accountNextDue(a, asOf);
+                const dueIn = due ? daysBetween(asOf, due) : null;
                 return (
                   <li key={a.id} className="py-2">
                     <div className="flex items-start justify-between gap-2">
-                      <div>
+                      <div className="min-w-0">
                         <div className="text-sm font-medium">{a.name} <Badge business={a.is_business} /></div>
                         <div className="text-xs text-gray-500">
                           {KIND_LABELS[a.kind]}{a.institution ? ` · ${a.institution}` : ''} · reconciled {dayLabel(a.snapshot_date)}
                           {now !== a.balance_snapshot ? ` at ${money(a.balance_snapshot)}` : ''}
                         </div>
+                        {due && dueIn !== null && (
+                          <div className={`text-xs ${dueIn <= 3 ? 'font-medium text-amber-600' : 'text-gray-600'}`}>
+                            Due {shortDayLabel(due)} · {dueIn === 0 ? 'today' : dueIn === 1 ? 'tomorrow' : `in ${dueIn} days`}
+                          </div>
+                        )}
                       </div>
-                      <div className="text-right text-sm tabular-nums">{isDebtKind(a.kind) ? `${money(now)} owed` : money(now)}</div>
+                      <div className="shrink-0 text-right text-sm">{isDebtKind(a.kind) ? <><Money value={now} kind="debt" /> owed</> : <Money value={now} kind={now < 0 ? 'debt' : 'cash'} />}</div>
                     </div>
                     <div className="mt-1 flex gap-2">
                       <button className="text-xs underline" onClick={() => onEdit(a)}>Edit</button>
@@ -105,6 +133,26 @@ function Accounts({ raw, current, onEdit }: { raw: Account[]; current: Account[]
   );
 }
 
+const SORT_OPTIONS: readonly (readonly [SortKey, string])[] = [
+  ['due_soonest', 'Next due date'], ['balance_desc', 'Balance (high → low)'], ['balance_asc', 'Balance (low → high)'],
+  ['apr_desc', 'Interest rate'], ['interest_desc', 'Monthly interest'], ['name_asc', 'Name'],
+];
+
+/** Native <select> (best picker on phones), styled: sort icon left, chevron right, 44px tall. */
+function SortSelect({ value, onChange }: { value: SortKey; onChange: (k: SortKey) => void }) {
+  return (
+    <label className="relative block">
+      <span className="sr-only">Sort accounts</span>
+      <span aria-hidden className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-gray-500">⇅</span>
+      <select className="box-border h-11 w-full min-w-0 appearance-none rounded-xl border border-gray-200 bg-white pr-9 pl-9 text-base shadow-sm focus:border-gray-900 focus:outline-none focus:ring-1 focus:ring-gray-900"
+        value={value} onChange={(e) => onChange(e.target.value as SortKey)}>
+        {SORT_OPTIONS.map(([k, l]) => <option key={k} value={k}>Sort: {l}</option>)}
+      </select>
+      <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-gray-500">▾</span>
+    </label>
+  );
+}
+
 const Badge = ({ business }: { business: boolean }) => (
   <span className={`ml-1 rounded px-1.5 py-0.5 text-[10px] uppercase ${business ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-700'}`}>{business ? 'Business' : 'Personal'}</span>
 );
@@ -118,7 +166,7 @@ function Reconcile({ account, currentBalance, onDone }: { account: Account; curr
   return (
     <div className="mt-2 space-y-2 rounded bg-gray-50 p-2">
       <p className="text-xs text-gray-600">Enter the real balance from your statement or app. It becomes the new starting point; only transactions after this date change it.</p>
-      <div className="grid grid-cols-2 gap-2">
+      <div className={formGrid}>
         <input className={inputCls} inputMode="decimal" value={bal} onChange={(e) => setBal(e.target.value)} aria-label="Statement balance" />
         <input className={inputCls} type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Balance date" />
       </div>
@@ -131,12 +179,6 @@ function Reconcile({ account, currentBalance, onDone }: { account: Account; curr
       </div>
     </div>
   );
-}
-
-function periodLabel(kind: StatementPeriod, r: DateRange): string {
-  if (kind === 'monthly') return monthLabel(r.start);
-  if (kind === 'annual') return r.start.slice(0, 4);
-  return `${dayLabel(r.start)} – ${dayLabel(r.end)}`;
 }
 
 function CashFlow() {
@@ -216,7 +258,7 @@ export function Transactions() {
       </div>
       <div className="space-y-2">
         <input className={inputCls} placeholder="Search merchant, category, notes" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <div className="grid grid-cols-2 gap-2">
+        <div className={formGrid}>
           <select className={inputCls} value={type} onChange={(e) => setType(e.target.value as TransactionType | 'all')}>
             {TXN_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>

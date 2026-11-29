@@ -11,16 +11,17 @@ import { today } from '../lib/date';
 import { parseDollars } from '../lib/money';
 import { formatRate } from '../lib/rate';
 import { centsToInput, money, monthLabel, moneyOrDash, pct } from './format';
-import { btn2, Card, inputCls } from './kit';
+import { btn, btn2, Card, formGrid, inputCls } from './kit';
 import { useLedger } from './derived';
 import { STRATEGIES } from './options';
+import { setProfile } from './profileActions';
 
 
-export function DebtTab() {
+export function DebtTab({ initialOpenId }: { initialOpenId?: string } = {}) {
   // Balances re-based to today (snapshot + transactions). Saves patch the stored record by id.
   const { current: accounts, asOf } = useLedger();
   const summary = useMemo(() => debtSummary(accounts, asOf), [accounts, asOf]);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(initialOpenId ?? null);
   const open = accounts.find((a) => a.id === openId);
 
   if (open) return <DebtDetail account={open} onBack={() => setOpenId(null)} />;
@@ -102,7 +103,7 @@ function DebtDetail({ account, onBack }: { account: Account; onBack: () => void 
       <h2 className="text-lg font-medium">{account.name}</h2>
       <Card>
         <p className="mb-2 text-sm">What if I pay…</p>
-        <div className="grid grid-cols-2 gap-2">
+        <div className={formGrid}>
           <label className="text-xs">$ per month<input className={inputCls} inputMode="decimal" value={monthly} onChange={(e) => setMonthly(e.target.value)} placeholder={centsToInput(r.baseline.schedule[0]?.payment)} /></label>
           <label className="text-xs">Lump sum now ($)<input className={inputCls} inputMode="decimal" value={lump} onChange={(e) => setLump(e.target.value)} placeholder="0.00" /></label>
         </div>
@@ -148,13 +149,21 @@ function StrategyPanel({ accounts }: { accounts: Account[] }) {
   const asOf = today();
   const opts = { asOf, includeMortgage };
   const cmp = budget && budget > 0 ? compareStrategies(accounts, budget, opts) : null;
-  const strategy = profile?.debt_strategy ?? 'avalanche';
+  const savedStrategy = profile?.debt_strategy ?? 'avalanche';
+  // Tapping a strategy only previews it; "Use … as my plan" saves it (UPDATE_01 C).
+  const [strategy, setPreview] = useState<DebtStrategy>(savedStrategy);
+  const [toast, setToast] = useState(false);
+  const isCurrent = strategy === savedStrategy && !!profile?.debt_strategy_saved_at;
+  const strategyName = STRATEGIES.find(([v]) => v === strategy)![1].replace(/ \(.*\)$/, '');
+  const savePlan = () => {
+    setProfile({ debt_strategy: strategy, debt_strategy_saved_at: new Date().toISOString() });
+    setToast(true);
+    window.setTimeout(() => setToast(false), 2000);
+  };
   const custom = budget && strategy === 'custom' ? payoffPlan(accounts, budget, 'custom', opts) : null;
   const target = budget ? currentTarget(accounts, budget, strategy, opts) : null;
   const debts = planDebts(accounts, includeMortgage);
 
-  const setProfile = (p: Partial<NonNullable<typeof profile>>) =>
-    actions.update((d) => (d.profile ? { ...d, profile: { ...d.profile, ...p, updated_at: new Date().toISOString() } } : d));
   const saveBudget = () => { if (budget !== null && budget >= 0 && budget !== profile?.monthly_debt_budget) setProfile({ monthly_debt_budget: budget }); };
   const move = (id: string, dir: -1 | 1) => {
     const order = [...debts].sort((a, b) => (a.custom_priority ?? 1e9) - (b.custom_priority ?? 1e9));
@@ -178,8 +187,8 @@ function StrategyPanel({ accounts }: { accounts: Account[] }) {
       {cmp && (
         <>
           <div className="mt-3 grid grid-cols-1 gap-2 text-xs min-[420px]:grid-cols-3">
-            <PlanCol title="Avalanche" r={cmp.avalanche} />
-            <PlanCol title="Snowball" r={cmp.snowball} />
+            <PlanCol title="Avalanche" r={cmp.avalanche} selected={strategy === 'avalanche'} onPick={() => setPreview('avalanche')} />
+            <PlanCol title="Snowball" r={cmp.snowball} selected={strategy === 'snowball'} onPick={() => setPreview('snowball')} />
             <PlanCol title="Minimums only" r={cmp.minimumsOnly} />
           </div>
           {strategyTakeaway(cmp) && <p className="mt-2 text-sm font-medium">{strategyTakeaway(cmp)}</p>}
@@ -188,7 +197,7 @@ function StrategyPanel({ accounts }: { accounts: Account[] }) {
       <div className="mt-3 space-y-1">
         {STRATEGIES.map(([v, label]) => (
           <label key={v} className="flex items-center gap-2 text-sm">
-            <input type="radio" name="strategy" checked={strategy === v} onChange={() => setProfile({ debt_strategy: v as DebtStrategy })} /> {label}
+            <input type="radio" name="strategy" checked={strategy === v} onChange={() => setPreview(v as DebtStrategy)} /> {label}{v === savedStrategy && <span className="text-xs text-emerald-700">(current plan)</span>}
           </label>
         ))}
       </div>
@@ -206,15 +215,20 @@ function StrategyPanel({ accounts }: { accounts: Account[] }) {
           {custom && <div className="mt-2 text-xs"><PlanCol title="Custom" r={custom} /></div>}
         </div>
       )}
+      <button className={`${btn} mt-3 min-h-11 w-full`} disabled={isCurrent} onClick={savePlan}>
+        {isCurrent ? '✓ Current plan' : `Use ${strategyName} as my plan`}
+      </button>
+      {toast && <p role="status" className="mt-2 rounded-md bg-emerald-50 p-2 text-center text-sm text-emerald-700">Plan saved</p>}
       {target && <p className="mt-3 rounded bg-gray-900 p-2 text-sm text-white">Current target: <strong>{target.account.name}</strong> — pay {money(target.payment)} this month.</p>}
       {!budget && <p className="mt-2 text-xs text-gray-500">Enter your monthly debt budget to compare strategies.</p>}
     </Card>
   );
 }
 
-function PlanCol({ title, r }: { title: string; r: PlanResult }) {
+function PlanCol({ title, r, selected, onPick }: { title: string; r: PlanResult; selected?: boolean; onPick?: () => void }) {
+  const Tag = onPick ? 'button' : 'div';
   return (
-    <div className="rounded border border-gray-200 p-2">
+    <Tag className={`rounded border p-2 text-left ${selected ? 'border-gray-900 ring-1 ring-gray-900' : 'border-gray-200'}`} {...(onPick ? { onClick: onPick, 'aria-pressed': !!selected } : {})}>
       <div className="font-medium">{title}</div>
       {r.ok ? (
         <>
@@ -225,6 +239,6 @@ function PlanCol({ title, r }: { title: string; r: PlanResult }) {
       ) : r.reason === 'budget_short'
         ? <div className="text-red-700">Budget is {money(r.shortBy)} short of the minimums.</div>
         : <div className="text-red-700">Never pays off.</div>}
-    </div>
+    </Tag>
   );
 }

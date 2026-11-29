@@ -1,1 +1,14 @@
 @import "tailwindcss";
+
+/* UPDATE_01 A2: iOS gives date/time inputs an intrinsic width that overflows grid cells; let them shrink. */
+input[type="date"], input[type="time"], select {
+  min-width: 0;
+  max-width: 100%;
+}
+input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  min-height: 2.625rem;
+}
+input[type="date"]::-webkit-date-and-time-value { text-align: left; }

@@ -7,7 +7,7 @@ import type { Account, Transaction, TransactionType } from '../domain/types';
 import { isISODate } from '../lib/date';
 import { parseDollars } from '../lib/money';
 import { centsToInput, dayLabel, money } from './format';
-import { btn, btn2, btnDanger, Field, inputCls, Select } from './kit';
+import { btn, btn2, btnDanger, Field, formGrid, inputCls, Select } from './kit';
 
 const TYPES = (Object.keys(TYPE_LABELS) as TransactionType[]).map((t) => [t, TYPE_LABELS[t]] as const);
 
@@ -71,7 +71,7 @@ export function TransactionForm({ initial, accounts, categories, onSave, onCance
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2">
+      <div className={formGrid}>
         <Field label="Type"><Select value={t.type} onChange={(v) => set({ type: v })} options={TYPES} /></Field>
         <Field label="Date"><input className={inputCls} type="date" value={t.date} onChange={(e) => set({ date: e.target.value })} /></Field>
       </div>
@@ -94,7 +94,7 @@ export function TransactionForm({ initial, accounts, categories, onSave, onCance
           </div>
         </Field>
       )}
-      <div className="grid grid-cols-2 gap-2">
+      <div className={formGrid}>
         <Field label="Merchant / description"><input className={inputCls} value={t.merchant} onChange={(e) => set({ merchant: e.target.value })} /></Field>
         <Field label="Category">
           <input className={inputCls} list="zero-categories" value={t.category} onChange={(e) => set({ category: e.target.value })} />

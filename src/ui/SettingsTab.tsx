@@ -1,4 +1,5 @@
 // Tab 4: profile, milestones, backup (.zero export/import), category rules, storage status, lock / switch, delete profile.
+import { setStarterTarget } from './profileActions';
 import { useState } from 'react';
 import { actions, useApp } from '../app';
 import type { Profile, WealthConfig, WealthStage } from '../domain/types';
@@ -101,8 +102,8 @@ function WealthSettings({ income }: { income: Profile['income_type'] }) {
     <Card>
       <h2 className="mb-2 font-medium">Milestones</h2>
       <div className="space-y-3">
-        <Field label="Starter safety buffer ($)">
-          <input className={inputCls} inputMode="decimal" defaultValue={centsToInput(w.starter_buffer_target)} onBlur={(e) => { const c = parseDollars(e.target.value); if (c !== null && c >= 0) setW({ starter_buffer_target: c }); }} />
+        <Field label="Starter emergency fund ($)" hint="Default $1,000. Also editable on Today.">
+          <input key={w.starter_buffer_target} className={inputCls} inputMode="decimal" defaultValue={centsToInput(w.starter_buffer_target)} onBlur={(e) => { const c = parseDollars(e.target.value); if (c !== null && c >= 0 && c !== w.starter_buffer_target) setStarterTarget(c, income); }} />
         </Field>
         <Field label="Emergency fund (months of essentials)">
           <input className={inputCls} inputMode="numeric" defaultValue={w.emergency_fund_months} onBlur={(e) => { const n = Number(e.target.value); if (Number.isInteger(n) && n > 0 && n <= 24) setW({ emergency_fund_months: n }); }} />

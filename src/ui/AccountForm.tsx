@@ -6,7 +6,7 @@ import { parseDollars } from '../lib/money';
 import { isISODate } from '../lib/date';
 import { parsePercent, rateToInput } from '../lib/rate';
 import { centsToInput } from './format';
-import { btn, btn2, Field, inputCls, Select } from './kit';
+import { Affix, affixInputCls, btn, btn2, Field, formGrid, inputCls, Select } from './kit';
 
 const KINDS = (Object.keys(KIND_LABELS) as AccountKind[]).map((k) => [k, KIND_LABELS[k]] as const);
 type RuleType = MinPaymentRule['type'] | 'default';
@@ -34,6 +34,11 @@ export function AccountForm({ initial, onSave, onCancel }: { initial: Account; o
   const txt = (k: keyof typeof f, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <input className={inputCls} value={f[k] as string} onChange={(e) => setF((s) => ({ ...s, [k]: e.target.value }))} {...props} />
   );
+  const affixed = (k: keyof typeof f, a: { prefix?: string; suffix?: string }, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+    <Affix {...a}><input className={affixInputCls} value={f[k] as string} onChange={(e) => setF((s) => ({ ...s, [k]: e.target.value }))} {...props} /></Affix>
+  );
+  const dollars = (k: keyof typeof f, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => affixed(k, { prefix: '$' }, { inputMode: 'decimal', ...props });
+  const percent = (k: keyof typeof f, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => affixed(k, { suffix: '%' }, { inputMode: 'decimal', ...props });
 
   const debt = isDebtKind(f.kind);
   const card = f.kind === 'credit_card';
@@ -102,45 +107,45 @@ export function AccountForm({ initial, onSave, onCancel }: { initial: Account; o
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-3">
+      <div className={formGrid}>
         <Field label="Name">{txt('name', { autoFocus: true })}</Field>
         <Field label="Institution">{txt('institution')}</Field>
         <Field label="Type"><Select value={f.kind} onChange={set('kind')} options={KINDS} /></Field>
-        <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" checked={f.is_business} onChange={(e) => set('is_business')(e.target.checked)} /> Business account</label>
-        <Field label={debt ? 'Amount owed ($)' : 'Balance ($)'}>{txt('balance', { inputMode: 'decimal' })}</Field>
+        <label className="flex items-center gap-2 text-sm sm:items-end sm:pb-2"><input type="checkbox" checked={f.is_business} onChange={(e) => set('is_business')(e.target.checked)} /> Business account</label>
+        <Field label={debt ? 'Amount owed' : 'Balance'}>{dollars('balance')}</Field>
         <Field label="Balance as of" hint="End of this day. Only transactions dated after it change the balance.">{txt('snapshot_date', { type: 'date' })}</Field>
-        {debt && <Field label="APR (%)">{txt('apr', { inputMode: 'decimal', placeholder: '24.99' })}</Field>}
+        {debt && <Field label="APR">{percent('apr', { placeholder: '24.99' })}</Field>}
         {debt && <Field label="Custom priority" hint="1 = pay first (Custom strategy)">{txt('priority', { inputMode: 'numeric' })}</Field>}
       </div>
       {card && (
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Credit limit ($)">{txt('credit_limit', { inputMode: 'decimal' })}</Field>
-          <Field label="Planned monthly payment ($)">{txt('planned', { inputMode: 'decimal' })}</Field>
+        <div className={formGrid}>
+          <Field label="Credit limit">{dollars('credit_limit')}</Field>
+          <Field label="Planned monthly payment">{dollars('planned')}</Field>
           <Field label="Statement day (1–28)">{txt('statement_day', { inputMode: 'numeric' })}</Field>
           <Field label="Due day (1–28)">{txt('due_day', { inputMode: 'numeric' })}</Field>
-          <Field label="Promo APR (%)">{txt('promo_apr', { inputMode: 'decimal' })}</Field>
+          <Field label="Promo APR">{percent('promo_apr')}</Field>
           <Field label="Promo ends">{txt('promo_end_date', { type: 'date' })}</Field>
           <Field label="Minimum payment rule">
             <Select value={f.rule} onChange={set('rule')} options={[['default', 'Not sure (1% + interest, $25)'], ['percent_plus_interest', '% of balance + interest'], ['percent', '% of balance'], ['fixed', 'Fixed amount']]} />
           </Field>
-          {f.rule === 'fixed' && <Field label="Fixed minimum ($)">{txt('rule_amount', { inputMode: 'decimal' })}</Field>}
+          {f.rule === 'fixed' && <Field label="Fixed minimum">{dollars('rule_amount')}</Field>}
           {(f.rule === 'percent' || f.rule === 'percent_plus_interest') && (
             <>
-              <Field label="Percent (%)">{txt('rule_percent', { inputMode: 'decimal' })}</Field>
-              <Field label="Floor ($)">{txt('rule_floor', { inputMode: 'decimal' })}</Field>
+              <Field label="Percent">{percent('rule_percent')}</Field>
+              <Field label="Floor">{dollars('rule_floor')}</Field>
             </>
           )}
         </div>
       )}
       {loan && (
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Original principal ($)">{txt('original_principal', { inputMode: 'decimal' })}</Field>
+        <div className={formGrid}>
+          <Field label="Original principal">{dollars('original_principal')}</Field>
           <Field label="Term (months)">{txt('term_months', { inputMode: 'numeric' })}</Field>
           <Field label="First payment date">{txt('first_payment_date', { type: 'date' })}</Field>
-          <Field label="Monthly P&I ($)" hint="Leave blank to compute">{txt('scheduled_payment', { inputMode: 'decimal' })}</Field>
-          <Field label="Extra principal / month ($)">{txt('extra', { inputMode: 'decimal' })}</Field>
+          <Field label="Monthly P&I" hint="Leave blank to compute">{dollars('scheduled_payment')}</Field>
+          <Field label="Extra principal / month">{dollars('extra')}</Field>
           <Field label="Due day (1–28)">{txt('due_day', { inputMode: 'numeric' })}</Field>
-          {f.kind === 'mortgage' && <Field label="Escrow / month ($)" hint="Taxes + insurance">{txt('escrow', { inputMode: 'decimal' })}</Field>}
+          {f.kind === 'mortgage' && <Field label="Escrow / month" hint="Taxes + insurance">{dollars('escrow')}</Field>}
         </div>
       )}
       {errors.length > 0 && <ul className="list-disc pl-5 text-sm text-red-700">{errors.map((e) => <li key={e}>{e}</li>)}</ul>}

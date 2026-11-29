@@ -1,6 +1,6 @@
 # Zero — Update 01 (one session, one deploy)
 
-> Do this whole file in ONE Claude Code session. Read CLAUDE.md + this file only.
+> Order: A → F → B → C → D → E. Do this whole file in ONE Claude Code session. Read CLAUDE.md + this file only.
 > Find code with `grep`/`glob` — don't read whole directories or unrelated files.
 > Targeted edits only; no rewrites of working screens. One commit at the end: `update 01: layout, colors, sorting, mobile fixes`.
 
@@ -78,6 +78,49 @@ Layout uses a simple financial-statement style. **Leave out the passive income m
 
 ---
 
+## F. Budget → "Available for debt repayment" (do right after A; B2 and C depend on it)
+
+**F1. Data: `RecurringItem`** (new record type, with `updated_at`/`deleted_at` like others; include in schema migration + `.zero` export/merge)
+```ts
+RecurringItem { name; kind: 'income'|'expense'; amount: Cents;
+  frequency: 'weekly'|'biweekly'|'semimonthly'|'monthly'|'quarterly'|'annual';
+  anchor_date: ISODate;            // a real pay/bill date, for future calendar use
+  category; is_essential; is_business; active: boolean }
+```
+- **Debt payments are NOT entered as budget items.** They come from the debt accounts automatically (planned payment or minimum). If the user names an expense like "car payment"/"credit card"/"mortgage", show a hint: "Debt payments are added automatically from your Debt tab", which prevents double counting.
+
+**F2. Domain (pure + tests) — `src/domain/budget.ts`**
+- `toMonthly(amount, frequency)` exact factors: weekly ×52/12 · biweekly ×26/12 · semimonthly ×2 · monthly ×1 · quarterly ÷3 · annual ÷12 (round half-even to cents at the end).
+- `toPeriod(monthlyCents, period)` for the user's statement period (bi-weekly = monthly ×12/26; annual ×12).
+- `debtCapacity(items, accounts, taxReserveMonthly)` returns monthly:
+  ```
+  Income (budget)
+  − Estimated tax set-aside (1099/business income only)
+  − Living expenses (essential + discretionary + business)
+  = AVAILABLE FOR DEBT REPAYMENT
+  − Minimum payments (all debts)
+  = EXTRA toward focus debt (#1 in the chosen order)
+  ```
+  If Available < minimums → `shortfall` (positive cents).
+- Tests: each frequency conversion; $2,000 biweekly = $4,333.33/mo; shortfall case; zero-income case; inactive items ignored.
+
+**F3. UI — "Budget" section** (in Settings, linked from Today with "Edit budget")
+- Two lists: Income and Expenses, each row: name, amount, frequency, monthly-equivalent shown in grey. Add/edit uses the mobile-safe form from A2. Quick-add presets for expenses: Rent/Housing, Utilities, Groceries, Gas/Fuel, Insurance, Phone, Subscriptions, Other.
+- Empty state on Today: "Add your income and bills to see how much you can put toward debt" → opens Budget.
+
+**F4. Where it shows up**
+- **Today (B2):** the statement uses **budget items** (planned cash flow) for the current earning period, and debt rows come from accounts. Below Total Expenses, add a highlighted block:
+  - **Available for debt repayment: $X** (green; red if negative)
+  - Minimums: $Y · **Extra to {focus debt}: $Z**
+  - If shortfall: red banner "Short $X/month to cover minimums. Trim expenses or add income."
+  - Show per earning period AND per month (e.g. "$640 per paycheck · $1,387/month").
+- **Debt page (C):** the strategy "monthly debt budget" **defaults to Available for debt repayment** (label: "From your budget"), with a "Use a custom amount" toggle. Payoff dates and interest totals then reflect the real budget.
+- **Money page:** the existing actual cash flow statement (from transactions) adds a "Planned vs Actual" line for total income and total expenses this period, so you see if spending is running over budget.
+
+**Backlog (not now):** paycheck-by-paycheck bill calendar (which bills fall in which pay window) using `anchor_date`.
+
+---
+
 ## E. Finish
 1. `npx vitest run` (all) + `npx tsc --noEmit` — zero errors.
 2. Persistence check still passes (save → reload → same data, incl. new fields).
@@ -87,3 +130,4 @@ Layout uses a simple financial-statement style. **Leave out the passive income m
    - Today: cash on top (green), statement, editable $1,000 starter fund, ordered debt list, assets/liabilities + net worth at bottom
    - Debt: pick strategy → tap "Use … as my plan" → Today order changes
    - Money: Cash | Debt tiles over net worth; sort dropdown changes order and sticks after refresh
+   - Budget: add paycheck + bills → Today shows Available for debt repayment and Extra to focus debt; Debt page budget matches it

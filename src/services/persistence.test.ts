@@ -168,9 +168,21 @@ describe('persistence (6.1)', () => {
 
   it('migrate: v0 data gets empty collections; newer schema is refused', () => {
     const m = migrate({ meta: { created_at: 'x' } }, 0);
-    expect(m).toMatchObject({ schema_version: 2, accounts: [], transactions: [], profile: null, consent: null, wealth: null, csv_mappings: [] });
+    expect(m).toMatchObject({ schema_version: 3, accounts: [], transactions: [], profile: null, consent: null, wealth: null, csv_mappings: [] });
     expect(m.rules.length).toBeGreaterThan(0);
     expect(() => migrate({}, 99)).toThrow(/newer version/);
+  });
+
+  it('migrate v2 → v3: old $1,500 default starter buffer → $1,000; a chosen value is kept; sort key added', () => {
+    const w = { id: 'w', updated_at: 'x', starter_buffer_target: 150_000, emergency_fund_months: 6, has_education_goal: false };
+    const p = { id: 'p', updated_at: 'x', display_name: 'Me', income_type: 'w2', filing_status: 'single', state_code: 'VA', statement_period: 'monthly', tax_year: 2026, debt_strategy: 'avalanche' };
+    const m = migrate({ meta: { created_at: 'x' }, wealth: w, profile: p, rules: [], csv_mappings: [] }, 2);
+    expect(m.schema_version).toBe(3);
+    expect(m.wealth).toMatchObject({ starter_buffer_target: 100_000, starter_buffer_user_set: false });
+    expect(m.profile!.account_sort).toBe('due_soonest');
+    expect(migrate({ meta: { created_at: 'x' }, wealth: { ...w, starter_buffer_target: 250_000 }, rules: [], csv_mappings: [] }, 2).wealth!.starter_buffer_target).toBe(250_000);
+    // Already user-set at $1,500 (e.g. imported from a v3 file re-labelled v2): left alone.
+    expect(migrate({ meta: { created_at: 'x' }, wealth: { ...w, starter_buffer_user_set: true }, rules: [], csv_mappings: [] }, 2).wealth!.starter_buffer_target).toBe(150_000);
   });
 });
 

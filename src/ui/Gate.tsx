@@ -4,7 +4,7 @@ import { actions, useApp } from '../app';
 import { buildDemoData } from '../domain/demo';
 import { LEGAL_TEXT, TERMS_VERSION } from '../domain/legal';
 import type { FilingStatus, IncomeType, Profile, StatementPeriod } from '../domain/types';
-import { defaultEmergencyFundMonths, DEFAULT_STARTER_BUFFER_TARGET } from '../domain/types';
+import { defaultEmergencyFundMonths, DEFAULT_SORT_KEY, DEFAULT_STARTER_BUFFER_TARGET } from '../domain/types';
 import { parseISODate, today } from '../lib/date';
 import { DecryptError } from '../services/crypto';
 import { ImportBackup } from './Backup';
@@ -145,13 +145,13 @@ export function Setup() {
     const base: Profile = {
       id: globalThis.crypto.randomUUID(), updated_at: ts, display_name: name.trim() || 'Me', income_type: income,
       filing_status: filing, state_code: state.trim().toUpperCase() || 'VA', statement_period: period,
-      tax_year: parseISODate(t).y, debt_strategy: 'avalanche',
+      tax_year: parseISODate(t).y, debt_strategy: 'avalanche', account_sort: DEFAULT_SORT_KEY,
     };
     actions.update((d) => {
       if (!demo) {
         return {
           ...d, profile: base,
-          wealth: { id: globalThis.crypto.randomUUID(), updated_at: ts, starter_buffer_target: DEFAULT_STARTER_BUFFER_TARGET, emergency_fund_months: defaultEmergencyFundMonths(income), has_education_goal: false },
+          wealth: { id: globalThis.crypto.randomUUID(), updated_at: ts, starter_buffer_target: DEFAULT_STARTER_BUFFER_TARGET, starter_buffer_user_set: false, emergency_fund_months: defaultEmergencyFundMonths(income), has_education_goal: false },
         };
       }
       const demoData = buildDemoData(t, base);

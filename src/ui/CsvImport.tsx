@@ -10,7 +10,7 @@ import {
   type ColumnMap, type CsvImportPlan, type ParsedCsv,
 } from '../services/csv/csv';
 import { dayLabel, money } from './format';
-import { btn, btn2, Card, Field, inputCls, fileCls } from './kit';
+import { btn, btn2, Card, Field, fileCls, formGrid, inputCls } from './kit';
 import { categoriesOf } from './txnActions';
 
 const NO_RULES: never[] = [];
@@ -104,7 +104,7 @@ export function CsvImport({ accounts, onClose }: { accounts: Account[]; onClose:
             <p className="text-xs text-gray-600">
               {fileName}: {csv.rows.length} rows. Columns {mapSource === 'saved' ? `from your saved ${mappingInstitution(account!)} mapping` : mapSource === 'detected' ? 'detected automatically' : 'set manually'} — check them.
             </p>
-            <div className="grid grid-cols-2 gap-2">
+            <div className={formGrid}>
               {col('Date', 'date_col')}
               {col('Description', 'description_col')}
             </div>
@@ -112,7 +112,7 @@ export function CsvImport({ accounts, onClose }: { accounts: Account[]; onClose:
               <label className="flex items-center gap-1"><input type="radio" checked={!split} onChange={() => setMap({ ...map, amount_col: map.amount_col ?? '', debit_col: undefined, credit_col: undefined })} /> One amount column</label>
               <label className="flex items-center gap-1"><input type="radio" checked={split} onChange={() => setMap({ ...map, amount_col: undefined, debit_col: map.debit_col ?? '', credit_col: map.credit_col ?? '' })} /> Debit + credit columns</label>
             </div>
-            {split ? <div className="grid grid-cols-2 gap-2">{col('Debit (money out)', 'debit_col')}{col('Credit (money in)', 'credit_col')}</div> : col('Amount', 'amount_col')}
+            {split ? <div className={formGrid}>{col('Debit (money out)', 'debit_col')}{col('Credit (money in)', 'credit_col')}</div> : col('Amount', 'amount_col')}
             {!split && (
               <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={map.charges_positive} onChange={(e) => setMap({ ...map, charges_positive: e.target.checked })} /> Charges are positive in this file</label>
             )}

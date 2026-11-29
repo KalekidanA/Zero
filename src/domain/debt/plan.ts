@@ -84,6 +84,12 @@ function sorter(order: Order, date: ISODate, bal: Map<string, Cents>, customOrde
   return (a: Account, b: Account) => idx(a) - idx(b) || pri(a) - pri(b) || byId(a, b);
 }
 
+/** Debts in the order a strategy targets them this month (same rule payoffPlan uses for month 1). */
+export function strategyOrder(debts: readonly Account[], strategy: DebtStrategy, date: ISODate, customOrder?: string[]): Account[] {
+  const bal = new Map(debts.map((d) => [d.id, d.balance_snapshot]));
+  return [...debts].sort(sorter(strategy, date, bal, customOrder));
+}
+
 function simulate(accounts: Account[], budget: Cents | 'minimums', order: Order, opts: PlanOptions): PlanResult {
   const debts = planDebts(accounts, opts.includeMortgage);
   const bal = new Map(debts.map((d) => [d.id, d.balance_snapshot]));

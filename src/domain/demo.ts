@@ -5,6 +5,7 @@ import { addDays, addMonths, makeISODate, parseISODate } from '../lib/date';
 import { roundHalfEven } from '../lib/money';
 import { amortizationSchedule, amortizedPayment } from './debt/amortization';
 import type { Account, Cents, ISODate, Profile, Transaction, TransactionType, WealthConfig } from './types';
+import { DEFAULT_SORT_KEY, DEFAULT_STARTER_BUFFER_TARGET } from './types';
 
 export interface DemoData {
   profile: Profile;
@@ -141,7 +142,8 @@ export function buildDemoData(
     essential_monthly_estimate: 320_000,
     debt_strategy: 'avalanche',
     monthly_debt_budget: 130_000,
+    account_sort: DEFAULT_SORT_KEY,
   };
-  const wealth: WealthConfig = { id: newId(), ...rec, starter_buffer_target: 150_000, emergency_fund_months: 6, has_education_goal: false };
+  const wealth: WealthConfig = { id: newId(), ...rec, starter_buffer_target: DEFAULT_STARTER_BUFFER_TARGET, starter_buffer_user_set: false, emergency_fund_months: 6, has_education_goal: false };
   return { profile, accounts, transactions, wealth };
 }

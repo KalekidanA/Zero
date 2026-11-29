@@ -56,3 +56,13 @@
 - Manual 6.1 check (headless Chromium, iPhone SE viewport, `vite preview`): demo → hard refresh → wrong pass rejected → unlock → intact → new tab → intact. No console errors, no horizontal scroll at 320px.
 - Known issues: `main` holds only PLAN.md, so merge this branch to `main` to deploy (DEPLOY.md §1). The custom domain isn't configured yet because it needs your DNS. Legal text is still my own wording. Tax constants are still `VERIFIED: false`.
 - Next: daily use. Log issues in BUGS.md. After v1: Capacitor + Face ID (PLAN §9).
+
+## Update 01 — layout, colors, sorting, mobile fixes (2026-11-29)
+- Foundation: `ui/tokens.ts` + `<Money kind="cash|debt|auto">` (green emerald-600 / red rose-600); global mobile form fix (`formGrid` 1 col < 640px, inputs `w-full min-w-0 box-border text-base`, `$`/`%` `Affix` wrapper, date inputs allowed to shrink, `max-w-screen-sm px-4` main, viewport meta).
+- Domain (+tests): `accountSort.ts` (`nextDueDate`, `sortAccounts` 6 keys, stable, nulls last), `debt/order.ts` (`debtOrder`, reuses payoffPlan's `strategyOrder`), `statement.ts` (`periodStatement`: income by source, tax, one row per debt, living costs net of interest), `balanceSheet`, `starterFundProgress`, `cashflow.businessInterest`.
+- Data: schema v3: starter fund default $1,000 (old untouched $1,500 → $1,000, test), `starter_buffer_user_set`, `Profile.account_sort`, `Profile.debt_strategy_saved_at`.
+- Today: total cash (green) → tax pill (business income only) → period statement → editable starter fund → debt payoff order (tap → debt detail) → Assets | Liabilities + net worth → buttons. Spendable cash and milestone card removed from Today.
+- Debt: strategy cards/radios only preview; "Use {strategy} as my plan" saves (✓ Current plan + "Plan saved"). Money: Cash | Debt tiles over net worth, persisted sort dropdown, "Due Dec 5 · in 6 days" (amber ≤ 3 days).
+- Checks: 201 tests, tsc clean, build OK. Headless iPhone SE: demo → starter $1,500 → Snowball plan → Today reorders → Money sort Name → personal loan added (0 overlaps, 16px inputs, no h-scroll) → reload → unlock → all kept. No console errors.
+- Choices / known issues: payoff months in the Today list come from each debt's own payment (not the budget rollover plan). Debt rows are planned obligations; other expense rows are what's logged so far. Custom order still lives in each debt's `custom_priority`.
+- Next: daily use; log issues in BUGS.md.

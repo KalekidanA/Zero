@@ -67,21 +67,23 @@ function Header() {
 
 function Tabs() {
   const [tab, setTab] = useState<Tab>('Today');
+  const [debtId, setDebtId] = useState<string | undefined>();
   useEffect(() => { window.scrollTo(0, 0); }, [tab]);
+  const go = (t: Tab, id?: string) => { setDebtId(id); setTab(t); };
   return (
     <>
       <BackupBanner />
-      <main className="mx-auto w-full max-w-2xl flex-1 p-4 pb-8">
-        <ErrorBoundary key={tab} label={`the ${tab} tab`}>
-          {tab === 'Today' && <TodayTab onGo={setTab} />}
-          {tab === 'Debt' && <DebtTab />}
+      <main className="mx-auto box-border w-full max-w-screen-sm flex-1 px-4 pt-4 pb-8">
+        <ErrorBoundary key={`${tab}:${debtId ?? ''}`} label={`the ${tab} tab`}>
+          {tab === 'Today' && <TodayTab onGo={go} />}
+          {tab === 'Debt' && <DebtTab initialOpenId={debtId} />}
           {tab === 'Money' && <MoneyTab />}
           {tab === 'Settings' && <SettingsTab />}
         </ErrorBoundary>
       </main>
       <nav className="sticky bottom-0 z-20 grid grid-cols-4 border-t border-gray-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
         {TABS.map((t) => (
-          <button key={t} onClick={() => setTab(t)} aria-current={t === tab ? 'page' : undefined}
+          <button key={t} onClick={() => go(t)} aria-current={t === tab ? 'page' : undefined}
             className={`relative p-3 text-sm ${t === tab ? 'font-semibold text-gray-900' : 'text-gray-600'}`}>
             {t === tab && <span className="absolute inset-x-6 top-0 h-0.5 rounded bg-gray-900" />}
             {t}

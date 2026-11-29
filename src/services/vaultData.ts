@@ -1,6 +1,7 @@
 // The decrypted contents of one profile's blob.
 import type { Account, CategoryRule, CsvMapping, LegalConsent, Profile, Transaction, WealthConfig } from '../domain/types';
 import { defaultCategoryRules } from '../domain/categorize';
+import { DEFAULT_SORT_KEY, DEFAULT_STARTER_BUFFER_TARGET } from '../domain/types';
 import { SCHEMA_VERSION } from './crypto';
 
 export interface VaultData {
@@ -50,6 +51,13 @@ export function migrate(data: unknown, fromVersion: number): VaultData {
   if (fromVersion < 2) {
     d.rules ??= defaultCategoryRules();
     d.csv_mappings ??= [];
+  }
+  // v2 → v3: starter buffer default $1,500 → $1,000 (only if the user never chose it); account sort key.
+  if (fromVersion < 3) {
+    if (d.wealth && d.wealth.starter_buffer_user_set === undefined) {
+      d.wealth = { ...d.wealth, starter_buffer_target: d.wealth.starter_buffer_target === 150_000 ? DEFAULT_STARTER_BUFFER_TARGET : d.wealth.starter_buffer_target, starter_buffer_user_set: false };
+    }
+    if (d.profile && !d.profile.account_sort) d.profile = { ...d.profile, account_sort: DEFAULT_SORT_KEY };
   }
   d.schema_version = SCHEMA_VERSION;
   return d as VaultData;

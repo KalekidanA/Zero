@@ -34,8 +34,15 @@ export interface Profile extends BaseRecord {
   /** Used until 3 months of data exist. */
   essential_monthly_estimate?: Cents;
   debt_strategy: DebtStrategy;
+  /** Set when the user saves a plan on the Debt tab ("Use … as my plan"). */
+  debt_strategy_saved_at?: ISODateTime;
   monthly_debt_budget?: Cents;
+  /** Money tab account order (default 'due_soonest'). */
+  account_sort?: SortKey;
 }
+
+export type SortKey = 'due_soonest' | 'balance_desc' | 'balance_asc' | 'apr_desc' | 'interest_desc' | 'name_asc';
+export const DEFAULT_SORT_KEY: SortKey = 'due_soonest';
 
 export interface LegalConsent extends BaseRecord {
   terms_version: string;
@@ -114,8 +121,10 @@ export interface Transaction extends BaseRecord {
 export type WealthStage = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 export interface WealthConfig extends BaseRecord {
-  /** Default 150000 ($1,500). */
+  /** Default 100000 ($1,000). */
   starter_buffer_target: Cents;
+  /** True once the user has chosen the target themselves (Today pencil or Settings). */
+  starter_buffer_user_set?: boolean;
   /** 3 for W-2, 6 otherwise. */
   emergency_fund_months: number;
   has_education_goal: boolean;
@@ -128,7 +137,7 @@ export const DEBT_KINDS: readonly AccountKind[] = [
   'credit_card', 'auto_loan', 'student_loan', 'personal_loan', 'mortgage', 'heloc',
 ];
 
-export const DEFAULT_STARTER_BUFFER_TARGET: Cents = 150_000;
+export const DEFAULT_STARTER_BUFFER_TARGET: Cents = 100_000;
 
 export function defaultEmergencyFundMonths(income: IncomeType): number {
   return income === 'w2' ? 3 : 6;

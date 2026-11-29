@@ -1,13 +1,25 @@
-// Tab 1 — PLAN.md 8: spendable cash · tax vault pill · current milestone + progress · current debt target · quick actions.
+// Tab 1 — UPDATE_01 B: total cash · tax vault pill · period statement · starter emergency fund · debt payoff order ·
+// assets | liabilities + net worth · quick actions. All figures come from src/domain.
 import { useMemo, useState } from 'react';
 import { useApp } from '../app';
 import { isDebtKind } from '../domain/accounts';
+import { debtOrder } from '../domain/debt';
 import { newTransaction } from '../domain/ledger';
-import { spendableCash } from '../domain/spendable';
-import { evaluateMilestone, wealthOrDefault } from '../domain/wealthEngine';
+import { balanceSheet, netWorth, starterFundProgress } from '../domain/networth';
+import { periodContaining } from '../domain/periods';
+import { periodStatement } from '../domain/statement';
+import { taxSetAsideFor } from '../domain/tax';
+import { wealthOrDefault } from '../domain/wealthEngine';
+import type { DebtStrategy } from '../domain/types';
+import { parseDollars } from '../lib/money';
+import { formatRate } from '../lib/rate';
+import type { Tab } from '../App';
 import { useLedger, useTaxVault } from './derived';
-import { dayLabel, money, pct } from './format';
-import { btn, btn2, Card } from './kit';
+import { centsToInput, money, monthLabel, pct, periodLabel } from './format';
+import { btn, btn2, Card, inputCls } from './kit';
+import { Money } from './Money';
+import { setStarterTarget } from './profileActions';
+import { tone } from './tokens';
 import { CsvImport } from './CsvImport';
 import { PayDebtForm } from './PayDebtForm';
 import { taxPillText, TaxVaultModal } from './TaxVault';
@@ -16,22 +28,38 @@ import { categoriesOf, defaultTxnAccount, saveTransactions } from './txnActions'
 
 type Panel = null | 'txn' | 'pay' | 'tax' | 'csv';
 
-export function TodayTab({ onGo }: { onGo?: (tab: 'Money') => void } = {}) {
+const STRATEGY_HEADERS: Record<DebtStrategy, string> = {
+  avalanche: 'Avalanche — highest interest first',
+  snowball: 'Snowball — smallest balance first',
+  custom: 'Custom — your order',
+};
+const PERIOD_TITLES = { biweekly: 'Bi-weekly', monthly: 'Monthly', annual: 'Annual' } as const;
+
+export function TodayTab({ onGo }: { onGo?: (tab: Tab, debtId?: string) => void } = {}) {
   const profile = useApp((s) => s.data?.profile ?? null);
   const savedWealth = useApp((s) => s.data?.wealth ?? null);
   const { raw, current, txns, asOf } = useLedger();
   const [panel, setPanel] = useState<Panel>(null);
-  const [showBreakdown, setShowBreakdown] = useState(false);
   const vault = useTaxVault();
-  const unpaidTaxReserve = vault?.status === 'ok' ? vault.unpaid : 0;
 
   const result = useMemo(() => {
     if (!profile) return null;
     const wealth = wealthOrDefault(savedWealth, profile.income_type);
-    const milestone = evaluateMilestone({ accounts: current, txns, profile, wealth, asOf });
-    const spend = spendableCash({ accounts: current, txns, asOf, wealth, stage: milestone.stage, essentialMonthly: milestone.essential.amount, unpaidTaxReserve });
-    return { milestone, spend, wealth };
-  }, [profile, savedWealth, current, txns, asOf, unpaidTaxReserve]);
+    const period = profile.statement_period;
+    const anchor = profile.biweekly_anchor_date;
+    const range = periodContaining(period, asOf, anchor);
+    const setAside = taxSetAsideFor(txns, raw, profile, range, asOf);
+    const strategy = profile.debt_strategy_saved_at ? profile.debt_strategy : 'avalanche';
+    return {
+      nw: netWorth(current),
+      sheet: balanceSheet(current),
+      statement: periodStatement(txns, current, period, asOf, { biweeklyAnchor: anchor, taxSetAside: setAside.amount, strategy }),
+      taxMissing: setAside.missing,
+      starter: starterFundProgress(current, wealth.starter_buffer_target),
+      order: debtOrder(current, strategy, { asOf }),
+      strategy,
+    };
+  }, [profile, savedWealth, raw, current, txns, asOf]);
   const categories = useMemo(() => categoriesOf(txns), [txns]);
 
   if (panel === 'txn' && raw.length > 0) {
@@ -47,14 +75,13 @@ export function TodayTab({ onGo }: { onGo?: (tab: 'Money') => void } = {}) {
     return (
       <Card>
         <h2 className="mb-3 font-medium">Pay a debt</h2>
-        <PayDebtForm accounts={current} initialDebtId={result?.milestone.debtTarget?.account.id}
+        <PayDebtForm accounts={current} initialDebtId={result?.order[0]?.id}
           onCancel={() => setPanel(null)} onSave={(ts) => { saveTransactions(ts); setPanel(null); }} />
       </Card>
     );
   }
   if (panel === 'csv' && raw.length > 0) return <CsvImport accounts={raw} onClose={() => setPanel(null)} />;
   if (!profile || !result) return null;
-  const { milestone: m, spend: s } = result;
   if (raw.length === 0) {
     // Empty state: without accounts every figure below would be $0 or a misleading "short by" warning.
     return (
@@ -74,53 +101,132 @@ export function TodayTab({ onGo }: { onGo?: (tab: 'Money') => void } = {}) {
     );
   }
 
+  const { nw, sheet, statement: st, starter, order } = result;
+  const hasBusinessIncome = profile.income_type !== 'w2' || txns.some((t) => t.type === 'income' && t.is_business);
   return (
     <div className="space-y-3">
       <h2 className="text-xl font-semibold">Hi, {profile.display_name}</h2>
-      <Card className="bg-slate-100">
-        <div className="text-sm text-gray-600">Spendable cash</div>
-        <div className={`text-3xl font-bold tracking-tight tabular-nums ${s.spendable < 0 ? 'text-red-700' : ''}`}>{money(s.spendable)}</div>
-        {s.spendable < 0 && <p className="text-xs text-red-700">You’re {money(-s.spendable)} short of your buffer and bills due this month.</p>}
-        <button className="mt-1 text-xs underline" onClick={() => setShowBreakdown(!showBreakdown)}>{showBreakdown ? 'Hide' : 'How is this worked out?'}</button>
-        {showBreakdown && (
-          <div className="mt-1 space-y-0.5 text-xs text-gray-700">
-            <div>Personal cash {money(s.liquidCash)}</div>
-            <div>− tax reserve {money(s.taxReserve)}</div>
-            <div>− {s.bufferKind === 'starter' ? 'starter safety buffer' : `emergency fund (${result.wealth.emergency_fund_months} months of essentials)`} {money(s.buffer)}</div>
-            <div>− payments still due this month {money(s.minimumsDue)}</div>
-            {s.due.filter((d) => d.remaining > 0).map((d) => (
-              <div key={d.account.id} className="pl-3 text-gray-500">{d.account.name}: {money(d.remaining)} by {dayLabel(d.dueDate)}</div>
-            ))}
-          </div>
-        )}
+
+      <Card className={`${tone.cash.bg} ${tone.cash.border}`}>
+        <div className="text-sm text-emerald-800">Total cash available</div>
+        <Money value={nw.cash} kind={nw.cash < 0 ? 'debt' : 'cash'} className="block text-3xl font-bold tracking-tight" />
+        <p className="mt-0.5 text-xs text-emerald-800">Personal {money(nw.personal.cash)} · Business {money(nw.business.cash)}</p>
       </Card>
-      <button className={`w-full rounded-full border px-3 py-1.5 text-left text-xs ${vault?.status === 'missing' ? 'border-red-300 text-red-700' : 'border-gray-300 text-gray-700'}`} onClick={() => setPanel('tax')}>{taxPillText(vault)}</button>
+      {hasBusinessIncome && (
+        <button className={`w-full rounded-full border px-3 py-1.5 text-left text-xs ${vault?.status === 'missing' ? 'border-red-300 text-red-700' : 'border-gray-300 text-gray-700'}`} onClick={() => setPanel('tax')}>{taxPillText(vault)}</button>
+      )}
       {panel === 'tax' && vault && <TaxVaultModal vault={vault} accounts={raw} asOf={asOf} onClose={() => setPanel(null)} />}
+
       <Card>
-        <div className="text-sm text-gray-600">Milestone {m.stage} of 7{m.overridden ? ' (set manually)' : ''}</div>
-        <p className="font-medium">{m.name}</p>
-        {m.progress !== null && (
-          <>
-            <div className="mt-2 h-2 rounded bg-gray-200" role="progressbar" aria-valuenow={Math.round(m.progress * 100)} aria-valuemin={0} aria-valuemax={100}>
-              <div className="h-2 rounded bg-emerald-600" style={{ width: pct(m.progress) }} />
-            </div>
-            <p className="mt-1 text-xs text-gray-600">{money(m.current!)} of {money(m.target!)} · {pct(m.progress)}</p>
-          </>
-        )}
-        {m.stage === 3 && m.essential.source === 'estimate' && <p className="mt-1 text-xs text-gray-500">Using your essential-spending estimate until 3 months of transactions exist.</p>}
-        {m.tip && <p className="mt-2 text-sm">{m.tip}</p>}
+        <div className="mb-2 flex items-baseline justify-between gap-2">
+          <h3 className="font-medium">{PERIOD_TITLES[profile.statement_period]} statement</h3>
+          <span className="text-xs text-gray-500">{periodLabel(profile.statement_period, st.range)}</span>
+        </div>
+        <div className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Income</div>
+        {st.income.length === 0 && <p className="py-1 text-sm text-gray-500">No income logged this period yet.</p>}
+        {st.income.map((r) => <Line key={r.key} label={r.label} value={r.amount} kind="cash" />)}
+        <Line label="Total Income" value={st.totalIncome} kind="cash" strong />
+        <div className="mt-3 text-xs font-semibold uppercase tracking-wide text-rose-700">Expenses</div>
+        {st.expenses.map((r) => <Line key={r.key} label={r.label} value={r.amount} kind="debt" />)}
+        <Line label="Total Expenses" value={st.totalExpenses} kind="debt" strong />
+        <div className="mt-2 flex justify-between gap-2 border-t-2 border-gray-300 pt-2 font-bold">
+          <span>Net cash flow</span><Money value={st.netCashFlow} kind="auto" />
+        </div>
+        {result.taxMissing && <p className="mt-1 text-xs text-red-700">Tax set-aside not calculated: {result.taxMissing}.</p>}
+        <p className="mt-1 text-xs text-gray-500">Debt rows use your planned payment, else the minimum. Other rows are what you’ve logged so far.</p>
       </Card>
+
+      <StarterFund current={starter.current} target={starter.target} progress={starter.progress} income={profile.income_type} />
+
       <Card>
-        <div className="text-sm text-gray-600">Current debt target</div>
-        {m.debtTarget
-          ? <p className="mt-1">Put extra money on <strong>{m.debtTarget.account.name}</strong>: {money(m.debtTarget.payment)} this month.</p>
-          : <p className="mt-1 text-sm text-gray-500">{m.stage === 2 ? 'Set a monthly debt budget in the Debt tab to get a target.' : 'No debt target right now.'}</p>}
+        <h3 className="font-medium">Debt payoff order</h3>
+        {order.length === 0
+          ? <p className="mt-1 text-sm text-gray-500">No debts with a balance. 🎉</p>
+          : <>
+              <p className="text-xs text-gray-600">{STRATEGY_HEADERS[result.strategy]}</p>
+              {!profile.debt_strategy_saved_at && onGo && (
+                <button className="mt-0.5 text-xs underline" onClick={() => onGo('Debt')}>Choose a strategy on the Debt page</button>
+              )}
+              <ol className="mt-2 space-y-2">
+                {order.map((d, i) => (
+                  <li key={d.id}>
+                    <button className={`w-full rounded-md border p-2.5 text-left ${i === 0 ? 'border-gray-900 bg-gray-50 ring-1 ring-gray-900' : 'border-gray-200'}`} onClick={() => onGo?.('Debt', d.id)}>
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="min-w-0 truncate font-medium">{i + 1}. {d.name}{i === 0 && <span className="ml-1.5 rounded bg-gray-900 px-1.5 py-0.5 text-[10px] uppercase text-white">Focus</span>}</span>
+                        <Money value={d.balance} kind="debt" className="shrink-0 font-medium" />
+                      </div>
+                      <div className="mt-0.5 text-xs text-gray-600">
+                        {formatRate(d.apr)} APR · {money(d.payment)}/mo · {d.neverPaysOff ? <span className="text-rose-700">never paid off at this payment</span> : `paid off ${monthLabel(d.payoffDate)}`}
+                      </div>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </>}
       </Card>
+
+      <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
+        <Card className={`${tone.cash.bg} ${tone.cash.border}`}>
+          <h3 className="mb-1 text-sm font-medium text-emerald-800">Assets</h3>
+          <Line label="Cash" value={sheet.cash} kind="cash" small />
+          <Line label="Investments" value={sheet.investments} kind="cash" small />
+          <Line label="Retirement" value={sheet.retirement} kind="cash" small />
+          <Line label="Total" value={sheet.totalAssets} kind="cash" strong small />
+        </Card>
+        <Card className={`${tone.debt.bg} ${tone.debt.border}`}>
+          <h3 className="mb-1 text-sm font-medium text-rose-800">Liabilities</h3>
+          {sheet.liabilities.length === 0 && <p className="text-xs text-gray-600">None</p>}
+          {sheet.liabilities.map((l) => <Line key={l.id} label={l.name} value={l.balance} kind="debt" small />)}
+          <Line label="Total" value={sheet.totalLiabilities} kind="debt" strong small />
+        </Card>
+      </div>
+      <Card>
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="font-medium">Net worth</span>
+          <Money value={sheet.netWorth} kind="auto" className="text-2xl font-bold" />
+        </div>
+      </Card>
+
       <div className="flex flex-wrap gap-2">
         <button className={`${btn} flex-1 whitespace-nowrap`} onClick={() => setPanel('txn')}>+ Transaction</button>
         <button className={`${btn2} flex-1 whitespace-nowrap`} disabled={!current.some((a) => a.balance_snapshot > 0 && isDebtKind(a.kind))} onClick={() => setPanel('pay')}>Pay a debt</button>
         <button className={`${btn2} flex-1 whitespace-nowrap`} onClick={() => setPanel('csv')}>Import CSV</button>
       </div>
     </div>
+  );
+}
+
+function Line({ label, value, kind, strong = false, small = false }: { label: string; value: number; kind: 'cash' | 'debt'; strong?: boolean; small?: boolean }) {
+  return (
+    <div className={`flex justify-between gap-2 py-0.5 ${small ? 'text-xs' : 'text-sm'} ${strong ? 'mt-0.5 border-t border-gray-200 pt-1 font-semibold' : ''}`}>
+      <span className="min-w-0 truncate">{label}</span><Money value={value} kind={kind} className="shrink-0" />
+    </div>
+  );
+}
+
+function StarterFund({ current, target, progress, income }: { current: number; target: number; progress: number; income: Parameters<typeof setStarterTarget>[1] }) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(centsToInput(target));
+  const cents = parseDollars(text);
+  const valid = cents !== null && cents > 0;
+  const save = () => { if (valid) { setStarterTarget(cents!, income); setEditing(false); } };
+  return (
+    <Card>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-sm">Starter emergency fund: <Money value={current} kind="cash" className="font-medium" /> / {money(target)}</span>
+        {!editing && <button className="shrink-0 rounded p-1 text-gray-600" aria-label="Edit starter fund target" onClick={() => { setText(centsToInput(target)); setEditing(true); }}>✎</button>}
+      </div>
+      {editing && (
+        <div className="mt-2 flex gap-2">
+          <input className={inputCls} inputMode="decimal" autoFocus value={text} aria-label="Starter fund target ($)" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} />
+          <button className={btn} disabled={!valid} onClick={save}>Save</button>
+          <button className={btn2} onClick={() => setEditing(false)}>Cancel</button>
+        </div>
+      )}
+      <div className="mt-2 h-2 rounded bg-gray-200" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}>
+        <div className="h-2 rounded bg-emerald-600" style={{ width: pct(progress) }} />
+      </div>
+      <p className="mt-1 text-xs text-gray-600">{pct(progress)} · personal checking, savings and cash</p>
+    </Card>
   );
 }

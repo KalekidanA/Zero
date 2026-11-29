@@ -36,7 +36,7 @@ describe('round trip phone ↔ laptop', () => {
     await phone.actions.flush();
     const file = await phone.actions.exportBackup(undefined, new Date('2026-11-28T15:00:00Z'));
     expect(file.filename).toMatch(/^zero-2026-11-2\d\.zero$/);
-    expect(JSON.parse(file.text)).toMatchObject({ app: 'zero', schema_version: 2, kdf: 'pbkdf2-sha256' });
+    expect(JSON.parse(file.text)).toMatchObject({ app: 'zero', schema_version: 3, kdf: 'pbkdf2-sha256' });
     expect(phone.store.getState().data!.meta.last_export_at).toBe('2026-11-28T15:00:00.000Z');
 
     // Laptop: new profile with a different passphrase; the file opens with the phone's passphrase.
@@ -132,7 +132,7 @@ describe('migrations on import', () => {
     const v1 = { schema_version: 1, profile: null, consent: null, accounts: [acct('a')], transactions: [], wealth: null, meta: { created_at: T0 } };
     const text = JSON.stringify(await encryptJSON(km, v1, 1));
     const out = await openImportFile(text, 'pw');
-    expect(out.schema_version).toBe(2);
+    expect(out.schema_version).toBe(3);
     expect(out.csv_mappings).toEqual([]);
     expect(out.rules.length).toBeGreaterThan(0);
     expect(out.accounts).toEqual([acct('a')]);

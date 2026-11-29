@@ -21,6 +21,8 @@ export interface CashFlowStatement {
   discretionary: Cents;
   /** Business operating expenses, including business interest. */
   business: Cents;
+  /** Of `business`, how much was interest. */
+  businessInterest: Cents;
   netCashFlow: Cents;
   /** Info only: money moved to debts that reduced what you owe. */
   debtPrincipalPaid: Cents;
@@ -32,9 +34,10 @@ export interface CashFlowOptions { taxSetAside?: Cents }
 
 export function cashFlowStatement(txns: readonly Transaction[], accounts: readonly Account[], range: DateRange, opts: CashFlowOptions = {}): CashFlowStatement {
   const byId = new Map(accounts.map((a) => [a.id, a]));
+  let businessInterest = 0;
   let personalIncome = 0, businessIncome = 0, essential = 0, essentialInterest = 0, discretionary = 0, business = 0, debtPrincipalPaid = 0, taxPaid = 0;
   const addExpense = (t: Transaction, amt: Cents, interest: boolean) => {
-    if (t.is_business) business += amt;
+    if (t.is_business) { business += amt; if (interest) businessInterest += amt; }
     else if (interest) { essential += amt; essentialInterest += amt; }
     else if (t.is_essential) essential += amt;
     else discretionary += amt;
@@ -63,7 +66,7 @@ export function cashFlowStatement(txns: readonly Transaction[], accounts: readon
   const grossIncome = personalIncome + businessIncome;
   const taxSetAside = opts.taxSetAside ?? 0;
   return {
-    range, personalIncome, businessIncome, grossIncome, taxSetAside, essential, essentialInterest, discretionary, business,
+    range, personalIncome, businessIncome, grossIncome, taxSetAside, essential, essentialInterest, discretionary, business, businessInterest,
     netCashFlow: grossIncome - taxSetAside - essential - discretionary - business, debtPrincipalPaid, taxPaid,
   };
 }

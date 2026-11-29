@@ -6,7 +6,7 @@ import type { Account, Transaction } from '../domain/types';
 import { isISODate, today } from '../lib/date';
 import { parseDollars } from '../lib/money';
 import { centsToInput, money } from './format';
-import { btn, btn2, Field, inputCls } from './kit';
+import { btn, btn2, Field, formGrid, inputCls } from './kit';
 import { AccountSelect } from './TransactionForm';
 
 export function PayDebtForm({ accounts, onSave, onCancel, initialDebtId }: {
@@ -52,7 +52,7 @@ export function PayDebtForm({ accounts, onSave, onCancel, initialDebtId }: {
       <Field label="Debt"><AccountSelect accounts={debts} value={debtId} onChange={pickDebt} /></Field>
       {debt && <p className="text-xs text-gray-600">Balance now {money(debt.balance_snapshot)}.</p>}
       <Field label="Pay from"><AccountSelect accounts={sources} value={fromId} onChange={setFromId} /></Field>
-      <div className="grid grid-cols-2 gap-2">
+      <div className={formGrid}>
         <Field label={loan ? 'Payment, principal + interest ($)' : 'Payment ($)'}>
           <input className={inputCls} inputMode="decimal" value={amountText} onChange={(e) => setAmountText(e.target.value)} />
         </Field>
